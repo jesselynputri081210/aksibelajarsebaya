@@ -8,14 +8,14 @@
 - Direct registration to Supabase with parent/guardian consent. Applicant records are not publicly readable.
 - Admin participant review with status changes and CSV export.
 - Published learning materials, private PDF upload with short-lived signed links, in-page PDF viewing, YouTube embed, and external links.
-- Vocabulary search, student learning marks, and admin CSV import with duplicate detection.
+- Vocabulary search, student learning marks, and admin CSV import with duplicate detection. Seeded 149 A1/A2/B1 words from the existing ABS Oxford 3000 CEFR-curated rooms (50 A1, 50 A2, 49 B1).
 - External games with manual "Sudah dicoba" tracking.
-- Published quizzes and question authoring. Answer keys are stored separately and hidden from student-facing question reads.
+- Published quizzes and question authoring. Seeded 30 original questions: 10 diagnostic, 5 Easy, 5 Medium, 5 HOTS, and 5 weekly challenge. All 30 answer keys are stored separately and hidden from student-facing question reads.
 - Quiz scoring is performed by a database function; invalid/duplicate question submissions are rejected.
 - Quiz attempt history records quiz type, including diagnostic/practice/pretest/posttest.
 - Weekly challenge publishing archives the previous published challenge when a new published weekly challenge is created.
 - Cheat sheet creation and publish/archive controls.
-- Student dashboard with quiz history, own Q&A, completed activities, and vocabulary mastery counts.
+- Student dashboard with quiz history, own Q&A, completed activities, vocabulary mastery counts, and a daily queue capped at 10 new words plus 10 due reviews.
 - Q&A submission, admin answer moderation, published-only public Q&A, and a private student Q&A RPC that does not expose student IDs.
 - Public impact counters read aggregate counts only; no personal records are exposed.
 - RLS enabled on all public application tables.
