@@ -1,7 +1,7 @@
 (function(){
 const URL='https://wnlodwouojmitpqkuwjj.supabase.co',KEY='sb_publishable_bpCy0kGfDNYDp75B6Ys8QA_GqNlR3QQ';
 const db=window.supabase.createClient(URL,KEY),root=document.getElementById('abs-lms-root');let user=null,profile=null;
-const esc=s=>String(s||'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));
+const esc=s=>String(s||'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c])).replace(/'/g,'&#39;');
 const panel=(t,b)=>'<section class="abs-panel"><h2>'+t+'</h2>'+b+'</section>';
 const inp=(label,name,type='text')=>'<label class="abs-label">'+label+'<input class="abs-input" name="'+name+'" type="'+type+'"></label>';
 const btn=t=>'<button class="abs-btn" type="submit">'+t+'</button>';
