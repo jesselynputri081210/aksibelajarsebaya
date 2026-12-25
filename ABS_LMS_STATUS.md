@@ -36,7 +36,7 @@ Additional tables:
 - First admin account must sign up through the website; then a project owner must promote the verified profile to `admin`. Public signup cannot create an admin.
 - Complete broader edit/delete screens and more detailed question-bank management.
 - Add detailed pretest/posttest cohort analytics and export reports.
-- Add full spaced-repetition review scheduling and daily 10-new/10-review queue.
+- Fine-tune spaced-repetition intervals and add a more detailed vocabulary review history; the daily queue is implemented with a maximum of 10 new words and 10 due reviews.
 - Add Google Sheets backup/export integration.
 - Optional AI question generation requires a separately configured paid/approved AI provider; it is not represented as active.
 - Perform end-to-end browser tests, verify email confirmation settings and storage permissions, and check the live hosting domain before deployment.
