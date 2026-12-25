@@ -1,38 +1,46 @@
 # ABS LMS Upgrade — Status & Setup
 
-## Current implementation
+## Implemented in the upgrade branch
 
-- Existing single-page ABS site and visual identity are retained.
-- `lms.js` connects the site to the Supabase project `ABS-LMS-2026-2027` using its publishable key.
-- Student sign-up/sign-in uses Supabase Auth. New accounts are assigned the `student` role by the existing profile trigger.
-- Public pages load published learning materials, vocabulary, external games, published quizzes, and moderated Q&A from Supabase.
-- Registration form writes directly to `public.registrations` and requires parent/guardian consent.
-- Admin content forms support PDF/video materials, vocabulary, external games, quizzes, quiz questions, participant status review, and Q&A moderation.
-- Quiz attempts are scored by a database function; answer keys are not exposed through the student-facing question query.
-- PDF files are stored in the private `abs-materials` bucket and opened with short-lived signed URLs.
-- Student learning history, vocabulary progress, and game activity tables are prepared in the database.
+- Existing ABS landing page and soft pink visual identity retained.
+- Website connected to Supabase project `ABS-LMS-2026-2027` with a publishable browser key only.
+- Student sign-up, sign-in, sign-out; public sign-up always receives the `student` role.
+- Direct registration to Supabase with parent/guardian consent. Applicant records are not publicly readable.
+- Admin participant review with status changes and CSV export.
+- Published learning materials, private PDF upload with short-lived signed links, in-page PDF viewing, YouTube embed, and external links.
+- Vocabulary search, student learning marks, and admin CSV import with duplicate detection.
+- External games with manual "Sudah dicoba" tracking.
+- Published quizzes and question authoring. Answer keys are stored separately and hidden from student-facing question reads.
+- Quiz scoring is performed by a database function; invalid/duplicate question submissions are rejected.
+- Quiz attempt history records quiz type, including diagnostic/practice/pretest/posttest.
+- Weekly challenge publishing archives the previous published challenge when a new published weekly challenge is created.
+- Cheat sheet creation and publish/archive controls.
+- Student dashboard with quiz history, own Q&A, completed activities, and vocabulary mastery counts.
+- Q&A submission, admin answer moderation, published-only public Q&A, and a private student Q&A RPC that does not expose student IDs.
+- Public impact counters read aggregate counts only; no personal records are exposed.
+- RLS enabled on all public application tables.
+- Admin authorization is checked against `profiles.role`, not user-editable signup metadata.
+- Supabase security issue scan currently returns no security findings.
+- GitHub Actions `node --check lms.js` passes on the latest commits.
 
-## Database safety
+## Database tables
 
-- Row Level Security is enabled on the public tables.
-- Admin authorization is checked against `profiles.role`, never against user-editable signup metadata.
-- Registration records cannot be read by anonymous visitors.
-- Student quiz attempts cannot be inserted directly with arbitrary scores; submissions use `submit_quiz_attempt`.
-- Published Q&A is exposed through `public.public_qa` with `security_invoker` and a published-only row policy.
-- No service-role key is included in browser code.
+Existing core tables retained and expanded:
+`profiles`, `registrations`, `materials`, `quizzes`, `questions`, `quiz_attempts`, `vocabulary`, `external_games`, `qa_questions`.
 
-## One-time admin setup still required
+Additional tables:
+`cheat_sheets`, `student_vocabulary_progress`, `learning_progress`, `game_activity`, `activity_logs`, `qa_replies`, `question_answer_keys`.
 
-The first administrator account must be created as a normal user through the website, then promoted by a trusted project owner in Supabase. Do not add an admin role through the public signup form. Once the owner provides the exact email used for the admin login, the profile can be promoted in the database after verifying the matching Auth account.
+## Still required before production
 
-## Important limitations / next build steps
+- First admin account must sign up through the website; then a project owner must promote the verified profile to `admin`. Public signup cannot create an admin.
+- Complete broader edit/delete screens and more detailed question-bank management.
+- Add detailed pretest/posttest cohort analytics and export reports.
+- Add full spaced-repetition review scheduling and daily 10-new/10-review queue.
+- Add Google Sheets backup/export integration.
+- Optional AI question generation requires a separately configured paid/approved AI provider; it is not represented as active.
+- Perform end-to-end browser tests, verify email confirmation settings and storage permissions, and check the live hosting domain before deployment.
 
-- Complete editing, deletion, archive, ordering, and bulk import screens are still to be built.
-- Quiz question authoring exists, but full quiz review/explanation screens, pre-test/post-test workflows, weekly challenge scheduling, and analytics need further work.
-- Student dashboard is a starter view; spaced repetition and detailed progress history need their UI workflows.
-- Google Sheets export/backup and AI question generation are not enabled; AI requires a separately configured provider and should remain optional.
-- Deployment to the live site has not been performed. This branch is intentionally separate from `main` pending testing and admin-account setup.
+## Deployment status
 
-## Local validation
-
-The `lms-check.yml` workflow runs `node --check lms.js` on pushes to this upgrade branch. Check GitHub Actions before merging.
+This work remains on `abs-lms-upgrade` and in draft PR #2. The live `main` branch has not been changed. No production deployment has been performed.
