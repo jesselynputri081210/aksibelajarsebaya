@@ -1,7 +1,7 @@
 name: ABS LMS integration check
 on:
   push:
-    branches: [abs-lms-production-integration]
+    branches: [abs-lms-production-integration, abs-site-refresh]
   pull_request:
     branches: [abs-site-refresh]
 jobs:
