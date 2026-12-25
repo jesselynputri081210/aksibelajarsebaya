@@ -45,8 +45,8 @@ async function loadDailyVocab(){
   db.from('student_vocabulary_progress').select('vocabulary_id,status,next_review_at,times_seen,times_correct,created_at').eq('student_id',user.id)
  ]);
  if(words.error||progress.error){host.textContent=words.error?.message||progress.error?.message;return}
- const map=new Map((progress.data||[]).map(p=>[p.vocabulary_id,p])),now=Date.now(),today=new Date().toISOString().slice(0,10);
- const newToday=(progress.data||[]).filter(p=>(p.created_at||'').slice(0,10)===today).length;
+ const map=new Map((progress.data||[]).map(p=>[p.vocabulary_id,p])),now=Date.now(),localDay=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)},today=localDay(new Date());
+ const newToday=(progress.data||[]).filter(p=>p.created_at&&localDay(p.created_at)===today).length;
  const fresh=(words.data||[]).filter(w=>!map.has(w.id)).slice(0,Math.max(0,10-newToday));
  const due=(progress.data||[]).filter(p=>p.status!=='mastered'&&p.next_review_at&&new Date(p.next_review_at).getTime()<=now).slice(0,10).map(p=>(words.data||[]).find(w=>w.id===p.vocabulary_id)).filter(Boolean);
  const card=w=>'<article class="abs-item"><b>'+esc(w.word)+'</b> <span class="abs-pill">'+esc(w.level||'')+'</span><p>'+esc(w.meaning)+'</p>';
