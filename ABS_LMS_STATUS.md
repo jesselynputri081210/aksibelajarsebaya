@@ -7,6 +7,7 @@
 - Student sign-up, sign-in, sign-out; public sign-up always receives the `student` role.
 - Direct registration to Supabase with parent/guardian consent. Applicant records are not publicly readable.
 - Admin participant review with status changes and CSV export.
+- Admin overview includes aggregate counts and average pre-test/post-test comparison when enough attempts exist.
 - Published learning materials, private PDF upload with short-lived signed links, in-page PDF viewing, YouTube embed, and external links.
 - Vocabulary search, student learning marks, and admin CSV import with duplicate detection. Seeded 149 A1/A2/B1 words from the existing ABS Oxford 3000 CEFR-curated rooms (50 A1, 50 A2, 49 B1).
 - External games with manual "Sudah dicoba" tracking.
