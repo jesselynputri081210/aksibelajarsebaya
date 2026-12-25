@@ -67,15 +67,17 @@ async function loadStudentDashboard(){
  loadDailyVocab();const qhost=document.getElementById('myq');if(qhost)qhost.innerHTML='<h3>Pertanyaanku</h3>'+((questions.data||[]).map(q=>'<article class="abs-item"><b>'+esc(q.question)+'</b><p class="abs-muted">Status: '+esc(q.status)+'</p>'+(q.answer?'<p>'+esc(q.answer)+'</p>':'')+'</article>').join('')||'<p class="abs-muted">Belum ada pertanyaan.</p>');
 }
 async function loadAdminOverview(){
- const [regs,users,materials,quizzes,attempts,qa]=await Promise.all([
+ const [regs,users,materials,quizzes,attempts,qa,pre,post]=await Promise.all([
   db.from('registrations').select('id',{count:'exact',head:true}),
   db.from('profiles').select('id',{count:'exact',head:true}),
   db.from('materials').select('id',{count:'exact',head:true}),
   db.from('quizzes').select('id',{count:'exact',head:true}),
   db.from('quiz_attempts').select('id',{count:'exact',head:true}),
-  db.from('qa_questions').select('id',{count:'exact',head:true}).eq('status','pending')
+  db.from('qa_questions').select('id',{count:'exact',head:true}).eq('status','pending'),
+  db.from('quiz_attempts').select('score').eq('attempt_type','pretest').limit(500),
+  db.from('quiz_attempts').select('score').eq('attempt_type','posttest').limit(500)
  ]);
- const el=document.getElementById('admin-overview');if(el)el.innerHTML=panel('Ringkasan admin','<div class="abs-grid">'+[['Pendaftaran',regs.count],['Akun siswa',users.count],['Materi',materials.count],['Kuis',quizzes.count],['Percobaan kuis',attempts.count],['Q&A menunggu',qa.count]].map(x=>'<article class="abs-item"><b>'+(x[1]??'—')+'</b><p>'+x[0]+'</p></article>').join('')+'</div>');
+ const avg=rows=>rows?.length?rows.reduce((sum,x)=>sum+Number(x.score||0),0)/rows.length:null;const preAvg=avg(pre.data),postAvg=avg(post.data),gain=preAvg!==null&&postAvg!==null?postAvg-preAvg:null;const el=document.getElementById('admin-overview');if(el)el.innerHTML=panel('Ringkasan admin & dampak','<div class="abs-grid">'+[['Pendaftaran',regs.count],['Akun siswa',users.count],['Materi',materials.count],['Kuis',quizzes.count],['Percobaan kuis',attempts.count],['Q&A menunggu',qa.count],['Rata-rata pre-test',preAvg===null?'—':preAvg.toFixed(1)],['Rata-rata post-test',postAvg===null?'—':postAvg.toFixed(1)],['Perubahan rata-rata',gain===null?'Belum cukup data':(gain>0?'+':'')+gain.toFixed(1)+' poin']].map(x=>'<article class="abs-item"><b>'+(x[1]??'—')+'</b><p>'+x[0]+'</p></article>').join('')+'</div><p class="abs-muted">Perbandingan dihitung dari seluruh percobaan pre-test dan post-test yang tersimpan; hasil hanya ditampilkan jika tersedia data.</p>');
 }
 async function loadAdminContent(){
  const [m,v,g,q,s]=await Promise.all([
