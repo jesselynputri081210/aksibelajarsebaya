@@ -14,19 +14,25 @@ jobs:
           node-version: 22
       - name: Check student integration JavaScript
         run: node --check lms.js
-      - name: Check inline scripts in student page
+      - name: Check inline scripts in student and admin pages
         shell: bash
         run: |
           node <<'NODE'
           const fs = require('node:fs');
-          const html = fs.readFileSync('index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-            .filter(match => !/\bsrc\s*=/.test(match[1]))
-            .map(match => match[2].trim())
-            .filter(Boolean);
-          if (!scripts.length) throw new Error('No inline scripts found');
-          scripts.forEach((script, index) => fs.writeFileSync('/tmp/abs-inline-' + index + '.js', script));
-          fs.writeFileSync('/tmp/abs-inline-count', String(scripts.length));
+          let index = 0;
+          for (const file of ['index.html', 'admin/index.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+              .filter(match => !/\bsrc\s*=/.test(match[1]))
+              .map(match => match[2].trim())
+              .filter(Boolean);
+            for (const script of scripts) {
+              fs.writeFileSync('/tmp/abs-inline-' + index + '.js', script);
+              index++;
+            }
+          }
+          if (!index) throw new Error('No inline scripts found');
+          fs.writeFileSync('/tmp/abs-inline-count', String(index));
           NODE
           count=$(cat /tmp/abs-inline-count)
           for i in $(seq 0 $((count - 1))); do node --check "/tmp/abs-inline-$i.js"; done
