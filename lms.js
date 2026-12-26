@@ -116,7 +116,8 @@ async function ensureAuth(){
 async function loadQuizGroup(hostId,types,title){
  const host=$(hostId);if(!host)return;
  const r=await db.from('quizzes').select('id,title,description,quiz_type,difficulty,challenge_date').eq('is_published',true).in('quiz_type',types).order('challenge_date',{ascending:false}).order('created_at',{ascending:false});
- if(r.error||!r.data?.length){host.innerHTML='';return}
+ if(r.error){host.innerHTML='<p class="smallnote">Weekly Challenge belum dapat dimuat. Coba muat ulang halaman.</p>';return}
+ if(!r.data?.length){host.innerHTML='<p class="smallnote">Belum ada Weekly Challenge yang dipublikasikan. Cek kembali nanti, ya.</p>';return}
  host.innerHTML='<h2>'+title+'</h2>'+r.data.map(q=>card(q.title,'<p>'+esc(q.description||'')+'</p><p><span class="abs-db-meta">'+esc(q.quiz_type)+' · '+esc(q.difficulty)+(q.challenge_date?' · '+q.challenge_date:'')+'</span></p><button class="abs-db-btn" data-open-quiz="'+q.id+'">Mulai kuis</button>')).join('');
  host.querySelectorAll('[data-open-quiz]').forEach(b=>b.onclick=()=>openQuiz(b.dataset.openQuiz,host));
 }
