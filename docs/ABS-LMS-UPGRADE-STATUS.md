@@ -72,3 +72,5 @@ Date: 26 December 2026
 - Verified anonymously that an incomplete quiz submission is rejected and a complete five-question practice submission is scored successfully. Both tests ran inside rollback-only transactions.
 - Public quiz question retrieval remains limited to active questions in published non-diagnostic quizzes. Public Q&A status lookup only returns an answer when it is published.
 - GitHub Actions checks JavaScript syntax; it is not a browser-based end-to-end test.
+- PDF viewer now checks that a signed HTTP(S) URL exists before rendering an iframe or download link; a failed signed-URL request shows a clear fallback instead of embedding the current page.
+- GitHub Actions syntax checks passed for the registration and PDF fallback frontend changes; this is not a real browser upload/viewing test.
