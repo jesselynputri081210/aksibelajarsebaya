@@ -103,8 +103,26 @@ async function bindRegistration(){
   if($('parentConsent'))$('parentConsent').checked=false;if($('emailConsent'))$('emailConsent').checked=false;
  };
 }
+function ensureQuestionStatusChecker(){
+ const send=$('qnaSend'),answers=$('abs-published-answers');
+ if(!send||$('qna-status-check'))return;
+ const wrap=document.createElement('div');wrap.className='abs-db-card';wrap.id='qna-status-check';
+ wrap.innerHTML='<h3>Cek status pertanyaan</h3><p>Masukkan kode yang kamu simpan saat mengirim pertanyaan.</p><label for="qna-status-code">Kode pertanyaan</label><input class="abs-db-input" id="qna-status-code" autocomplete="off" placeholder="Masukkan kode pertanyaan"><button type="button" class="abs-db-btn" id="qna-status-button">Cek status</button><p id="qna-status-result" role="status" aria-live="polite"></p>';
+ (answers?.parentNode||send.parentNode).insertBefore(wrap,answers||send.nextSibling);
+ $('qna-status-button').onclick=async()=>{
+  const code=$('qna-status-code').value.trim(),result=$('qna-status-result');
+  if(!code){result.textContent='Masukkan kode pertanyaan terlebih dahulu.';return}
+  const button=$('qna-status-button');button.disabled=true;result.textContent='Memeriksa…';
+  const z=await db.rpc('get_question_status',{p_code:code});
+  button.disabled=false;
+  if(z.error||!z.data?.length){result.textContent='Kode tidak ditemukan. Periksa kembali kode yang kamu simpan.';return}
+  const item=z.data[0];
+  result.textContent=item.status==='answered'?'Sudah dijawab: '+(item.answer||'Jawaban sedang diproses untuk ditampilkan.'):'Masih menunggu ditinjau pengelola.';
+ };
+}
 async function bindQna(){
  const send=$('qnaSend');if(!send)return;
+ ensureQuestionStatusChecker();
  send.onclick=async()=>{
   const question=$('questionText')?.value.trim(),status=$('qnaStatus');
   if(!question){if(status)status.textContent='Tulis pertanyaan terlebih dahulu.';return}
@@ -116,10 +134,6 @@ async function bindQna(){
   const code=r.data?.[0]?.question_code;
   if(status)status.innerHTML='Pertanyaan berhasil dikirim secara anonim. Simpan kode ini untuk mengecek status: <b>'+esc(code||'')+'</b>';
   if($('questionText'))$('questionText').value='';
-  if(!$('qna-status-check')){
-   const wrap=document.createElement('div');wrap.className='abs-db-card';wrap.innerHTML='<h3>Cek status pertanyaan</h3><input class="abs-db-input" id="qna-status-code" placeholder="Kode pertanyaan"><button class="abs-db-btn" id="qna-status-button">Cek status</button><p id="qna-status-result"></p>';$('abs-published-answers')?.before(wrap);wrap.id='qna-status-check';
-   $('qna-status-button').onclick=async()=>{const code=$('qna-status-code').value.trim();if(!code)return;$('qna-status-result').textContent='Memeriksa…';const z=await db.rpc('get_question_status',{p_code:code});if(z.error||!z.data?.length){$('qna-status-result').textContent='Kode tidak ditemukan.';return}const item=z.data[0];$('qna-status-result').textContent=item.status==='answered'?'Sudah dijawab: '+(item.answer||''):'Masih menunggu ditinjau pengelola.'};
-  }
   if($('qna-status-code'))$('qna-status-code').value=code||'';
  };
 }
