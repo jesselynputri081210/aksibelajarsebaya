@@ -85,3 +85,5 @@ Date: 26 December 2026
 - Made new material creation clean up its just-created draft, child metadata, and any uploaded PDF objects if video/source/PDF metadata or PDF pointer setup fails. Publication failure intentionally leaves the content as a draft for recovery.
 - These frontend changes are committed on the working branch. The latest GitHub Actions run is queued; do not call this commit CI-verified until that run completes.
 - Browser-based admin OAuth, upload, edit, delete and mobile checks remain unverified. No production deployment was made.
+
+- Question editing now restores the previous question fields if the paired answer-key write fails, reducing the chance of a split question/key state.
