@@ -22,7 +22,7 @@ A pre-upgrade database snapshot was created in Supabase schema `abs_backup_20261
 
 - Removed public student account registration/login from the learning area; public content is intended to be usable without student accounts.
 - Added Google OAuth as the admin sign-in entry point. Supabase Google provider setup is still required before it can authenticate.
-- Admin login is available through `/?admin=1` so the existing `/admin` Netlify CMS path is not overwritten.
+- Admin login is available through `/?admin=1`; the legacy `/admin` path now forwards to the same dashboard. The old Decap CMS config remains in the repository but its UI is no longer active.
 - Hardened the new-user database trigger so new accounts receive the student role and cannot claim admin automatically. The existing admin profile is preserved.\n- Bound admin authorization to the existing founder email in a private, non-exposed allowlist. Only that existing admin identity is authorized.
 - Added relational tables for multiple YouTube videos, references, and PDFs per material.
 - Updated the learning-material display order to Video Learning → Sources / References → PDF Material → Quiz.
@@ -33,7 +33,7 @@ A pre-upgrade database snapshot was created in Supabase schema `abs_backup_20261
 
 ## Configuration still required
 
-1. Enable Google provider in Supabase Auth and configure the Google OAuth client and callback URL.
+1. Enable Google provider in Supabase Dashboard → Authentication → Providers → Google. Add this Google authorized redirect URI: `https://wnlodwouojmitpqkuwjj.supabase.co/auth/v1/callback`. Add `https://aksi-belajar-sebaya.netlify.app/?admin=1` to Supabase Auth's allowed redirect URLs. Configure the Google OAuth client ID and secret in Supabase, never in frontend code.
 2. Confirm the founder's Google identity maps to the already-existing admin profile. Do not create a second admin.
 3. Configure Netlify environment variables / deployment settings only after the OAuth design is finalized.
 4. Test private PDF signed URLs with an actual uploaded file and a published material.
