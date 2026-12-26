@@ -65,7 +65,7 @@ async function loadContent(){
   if(vs)vs.oninput=()=>{const t=vs.value.toLowerCase();document.getElementById('vlist').innerHTML=(v.data||[]).filter(x=>(x.word+' '+x.meaning).toLowerCase().includes(t)).map(x=>'<article class="abs-item"><b>'+esc(x.word)+'</b><p>'+esc(x.meaning)+'</p></article>').join('')};
   out.querySelectorAll('[data-quiz]').forEach(b=>b.onclick=()=>playQuiz(b.dataset.quiz));
   const reg=document.getElementById('abs-register');
-  if(reg)reg.onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const r=await db.from('registrations').insert({full_name:f.get('full_name'),email:f.get('email')||null,class_name:f.get('class_name'),school:f.get('school'),focus:f.get('focus'),guardian_consent:f.get('guardian_consent')==='on',status:'new'});say(r.error?r.error.message:'Pendaftaran berhasil dikirim.');if(!r.error)e.target.reset()};
+  if(reg)reg.onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const r=await db.from('registrations').insert({full_name:f.get('full_name'),email:f.get('email')||null,class_name:f.get('class_name'),school:f.get('school'),focus:f.get('focus'),guardian_consent:f.get('guardian_consent')==='on'});say(r.error?r.error.message:'Pendaftaran berhasil dikirim.');if(!r.error)e.target.reset()};
   const ask=document.getElementById('ask');if(ask)ask.onsubmit=askQuestion;const statusForm=document.getElementById('question-status');if(statusForm)statusForm.onsubmit=lookupQuestion;
   if(profile?.role==='admin'&&isAdminRoute())bindAdmin();
  }catch(e){say('Data belum dapat dimuat: '+e.message)}
