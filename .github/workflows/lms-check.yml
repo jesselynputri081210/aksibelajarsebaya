@@ -1,7 +1,7 @@
-name: ABS LMS integration check
+name: ABS dashboard syntax check
 on:
   push:
-    branches: [abs-lms-production-integration, abs-site-refresh]
+    branches: [abs-lms-production-integration]
   pull_request:
     branches: [abs-site-refresh]
 jobs:
@@ -14,3 +14,32 @@ jobs:
           node-version: 22
       - name: Check LMS JavaScript syntax
         run: node --check lms.js
+      - name: Extract and check admin dashboard JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("admin/index.html").read_text()
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          if not scripts:
+              raise SystemExit("No inline admin script found")
+          Path("/tmp/abs-admin.js").write_text("\\n".join(scripts))
+          PY
+          node --check /tmp/abs-admin.js
+  preview-smoke:
+    needs: syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait for Netlify preview and verify admin route
+        run: |
+          for attempt in {1..18}; do
+            code=$(curl -sS -o /tmp/abs-admin-preview.html -w "%{http_code}" https://deploy-preview-5--aksi-belajar-sebaya.netlify.app/admin/ || true)
+            if [ "$code" = "200" ] && grep -q "ABS · Admin Dashboard" /tmp/abs-admin-preview.html; then
+              echo "Admin preview route returned HTTP 200 and the expected dashboard title."
+              exit 0
+            fi
+            echo "Preview not ready yet (attempt $attempt, HTTP $code)."
+            sleep 10
+          done
+          echo "Admin preview did not become ready with the expected title."
+          exit 1
