@@ -1,9 +1,13 @@
 name: ABS LMS integration check
 on:
   push:
-    branches: [abs-lms-production-integration]
+    branches:
+      - abs-lms-production-integration
+      - 'work/**'
   pull_request:
-    branches: [abs-site-refresh]
+    branches:
+      - main
+      - abs-site-refresh
 jobs:
   syntax:
     runs-on: ubuntu-latest
