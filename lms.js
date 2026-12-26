@@ -246,5 +246,7 @@ async function playQuiz(id){
   document.getElementById('submit-abs-quiz').disabled=true;
  };
 }
+
+window.absSubmitRegistration=async payload=>{const full_name=String(payload?.full_name||"").trim(),class_name=String(payload?.class_name||"").trim(),school=String(payload?.school||"").trim();if(!full_name||!class_name||!school)return {error:"Nama, kelas, dan sekolah wajib diisi."};const {error}=await db.from("registrations").insert({full_name,class_name,school,focus:String(payload?.focus||"").trim()||null,guardian_consent:payload?.guardian_consent===true,email_reminders_consent:false});return {error:error?.message||null}};
 db.auth.onAuthStateChange(()=>setTimeout(refresh,0));init();
 })();
