@@ -25,12 +25,22 @@ async function loadMaterials(){
  host.innerHTML='<h2>Materi terbaru dari pengelola</h2>'+items.join('');
 }
 async function loadVocabulary(){
- const host=$('abs-published-vocabulary');if(!host)return;
+ const body=$('vocabRows'),search=$('vocabSearch'),note=$('vocabLevelNote'),host=$('abs-published-vocabulary');
+ if(!body)return;
  const r=await db.from('vocabulary').select('word,meaning,level,example,topic').eq('is_published',true).order('word').limit(500);
- if(r.error||!r.data?.length){host.innerHTML='';return}
- host.innerHTML='<h2>Tambahan Vocabulary dari ABS</h2><div class="abs-db-card"><input class="abs-db-input" id="abs-vocab-search" placeholder="Cari kata atau arti…"><div id="abs-vocab-list"></div></div>';
- const draw=term=>{const rows=r.data.filter(x=>(x.word+' '+x.meaning+' '+(x.topic||'')).toLowerCase().includes(term.toLowerCase()));$('abs-vocab-list').innerHTML=rows.map(x=>'<p><b>'+esc(x.word)+'</b> <span class="abs-db-meta">'+esc(x.level||'')+'</span><br>'+esc(x.meaning)+(x.example?'<br><small>'+esc(x.example)+'</small>':'')+'</p>').join('')||'<p>Kata tidak ditemukan.</p>'};
- draw('');$('abs-vocab-search').oninput=e=>draw(e.target.value);
+ if(r.error){body.innerHTML='<tr><td colspan="3">Kosakata belum dapat dimuat.</td></tr>';return}
+ const words=r.data||[];
+ if(host)host.innerHTML='';
+ let level=document.querySelector('[data-vlevel].active')?.dataset.vlevel||'A1';
+ let term='';
+ const draw=()=>{
+  const rows=words.filter(x=>(!level||String(x.level||'A1').toUpperCase()===level)&&((x.word+' '+x.meaning+' '+(x.topic||'')+' '+(x.example||'')).toLowerCase().includes(term)));
+  body.innerHTML=rows.map((x,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(x.word)+'</b>'+(x.example?'<br><small>'+esc(x.example)+'</small>':'')+'</td><td>'+esc(x.meaning)+'</td></tr>').join('')||'<tr><td colspan="3">Belum ada kosakata terpublikasi untuk filter ini.</td></tr>';
+  if(note)note.textContent=level+' · '+rows.length+' kosakata tersedia dari pengelola ABS.';
+ };
+ if(search){search.oninput=()=>{term=search.value.trim().toLowerCase();draw()}}
+ document.querySelectorAll('[data-vlevel]').forEach(button=>button.onclick=()=>{level=button.dataset.vlevel;document.querySelectorAll('[data-vlevel]').forEach(x=>x.classList.toggle('active',x===button));draw()});
+ draw();
 }
 async function loadCheatsheets(){
  const host=$('abs-published-cheatsheets');if(!host)return;
