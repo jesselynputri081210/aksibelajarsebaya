@@ -20,7 +20,7 @@ jobs:
           from pathlib import Path
           import re
           html = Path("admin/index.html").read_text()
-          scripts = re.findall(r"<script>([\\s\\S]*?)</script>", html)
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
           if not scripts:
               raise SystemExit("No inline admin script found")
           Path("/tmp/abs-admin.js").write_text("\\n".join(scripts))
