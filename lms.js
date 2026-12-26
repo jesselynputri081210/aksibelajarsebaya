@@ -195,5 +195,4 @@ async function playQuiz(id){
  };
 }
 db.auth.onAuthStateChange(()=>setTimeout(refresh,0));init();
-})();db.auth.onAuthStateChange(()=>setTimeout(refresh,0));init();
 })();
