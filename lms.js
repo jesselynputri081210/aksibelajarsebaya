@@ -14,7 +14,7 @@ function youtubeEmbed(url,title){
  try{
   const u=new URL(url);let id=u.hostname.includes('youtu.be')?u.pathname.split('/').filter(Boolean)[0]:u.searchParams.get('v');
   if(!id&&u.hostname.includes('youtube.com'))id=u.pathname.split('/').filter(Boolean).pop();
-  if(!/^[\\w-]{11}$/.test(id||''))return '<p><a href="'+esc(url)+'" target="_blank" rel="noopener">Tonton video di YouTube ↗</a></p>';
+  if(!/^[\w-]{11}$/.test(id||''))return '<p><a href="'+esc(url)+'" target="_blank" rel="noopener">Tonton video di YouTube ↗</a></p>';
   return '<div style="position:relative;width:100%;padding-top:56.25%;overflow:hidden;border-radius:14px;background:#17131e"><iframe loading="lazy" title="'+esc(title)+'" src="https://www.youtube-nocookie.com/embed/'+id+'" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>';
  }catch{return '<p><a href="'+esc(url)+'" target="_blank" rel="noopener">Tonton video di YouTube ↗</a></p>'}
 }
