@@ -55,12 +55,14 @@ async function loadContent(){
    panel('Assessment Program — Pre-test & Post-test','<p>ABS menggunakan <b>tes tertulis (paper-based)</b> sebelum dan sesudah rangkaian pembelajaran.</p><ul><li><b>Pre-test:</b> untuk melihat kemampuan awal peserta.</li><li><b>Post-test:</b> untuk mengevaluasi perkembangan setelah pembelajaran.</li></ul><p class="abs-muted">Tes dikerjakan secara tertulis, bukan melalui quiz online di website. Hasilnya dicatat oleh pengelola untuk evaluasi program.</p>')+
    panel('Learning Materials',materialCards||'Belum ada materi yang dipublikasikan.')+
    panel('Practice Corner & Weekly Challenge',(otherQuizzes.map(x=>'<article class="abs-item"><b>'+esc(x.title)+'</b><p>'+esc(x.description||'')+'</p><small>'+esc(x.quiz_type||'practice')+' · '+esc(x.difficulty||'medium')+'</small><p><button class="abs-btn" data-quiz="'+x.id+'">Mulai</button></p></article>').join('')||'Belum ada latihan yang dipublikasikan.'))+
+   panel('Riwayat Latihan','<p class="abs-muted">Riwayat ini tersimpan di browser/perangkat ini, tanpa login. Tidak ikut tersinkron ke perangkat lain.</p><div id="abs-quiz-history"></div>')+
    panel('Vocabulary','<input id="vsearch" class="abs-input" placeholder="Cari kata…"><div id="vlist">'+(v.data||[]).map(x=>'<article class="abs-item"><b>'+esc(x.word)+'</b> <small>'+esc(x.level)+'</small><p>'+esc(x.meaning)+'</p><small>'+esc(x.example)+'</small></article>').join('')+'</div>')+
    panel('Cheat Sheet',(cheats.data||[]).map(x=>'<article class="abs-item"><b>'+esc(x.title)+'</b><p>'+esc(x.description||x.topic||'')+'</p><div>'+esc(x.content_md||'')+'</div></article>').join('')||'Belum ada cheat sheet.')+
    panel('Games',(g.data||[]).map(x=>'<article class="abs-item"><b>'+esc(x.title)+'</b><p>'+esc(x.description)+'</p>'+(safeHttpUrl(x.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(safeHttpUrl(x.url))+'">Buka game</a>':'<span class="abs-muted">Tautan game tidak valid.</span>')+'</article>').join('')||'Belum ada game.')+
    studentForm()+
    panel('Q&A Terjawab',(qa.data||[]).map(x=>'<article class="abs-item"><b>'+esc(x.question)+'</b><p>'+esc(x.answer)+'</p><small>'+esc(x.subject||'')+' · '+new Date(x.created_at).toLocaleDateString('id-ID')+'</small></article>').join('')||'Belum ada Q&A yang dipublikasikan.')+
    (profile?.role==='admin'&&isAdminRoute()?adminForms():'');
+  renderQuizHistory();
   const vs=document.getElementById('vsearch');
   if(vs)vs.oninput=()=>{const t=vs.value.toLowerCase();document.getElementById('vlist').innerHTML=(v.data||[]).filter(x=>(x.word+' '+x.meaning).toLowerCase().includes(t)).map(x=>'<article class="abs-item"><b>'+esc(x.word)+'</b><p>'+esc(x.meaning)+'</p></article>').join('')};
   out.querySelectorAll('[data-quiz]').forEach(b=>b.onclick=()=>playQuiz(b.dataset.quiz));
@@ -205,6 +207,10 @@ async function loadAdminQA(){
  el.querySelectorAll('[data-qa-visibility]').forEach(b=>b.onclick=async()=>{const id=b.dataset.qaVisibility,visible=b.dataset.visible==='true',r=await db.from('qa_questions').update({is_published:visible,updated_at:new Date().toISOString()}).eq('id',id);say(r.error?r.error.message:(visible?'Pertanyaan ditampilkan di Q&A publik.':'Pertanyaan disembunyikan dari Q&A publik.'),!r.error);if(!r.error){loadAdminQA();loadContent()}});
  el.querySelectorAll('[data-qa-reopen]').forEach(b=>b.onclick=async()=>{const id=b.dataset.qaReopen;if(!confirm('Kembalikan pertanyaan ini ke antrean dan sembunyikan jawaban dari publik?'))return;const r=await db.from('qa_questions').update({status:'pending',is_published:false,answered_at:null,updated_at:new Date().toISOString()}).eq('id',id);say(r.error?r.error.message:'Pertanyaan dikembalikan ke antrean.',!r.error);if(!r.error){loadAdminQA();loadContent()}});
 }
+const QUIZ_HISTORY_KEY='abs-quiz-history-v1';
+function readQuizHistory(){try{const rows=JSON.parse(localStorage.getItem(QUIZ_HISTORY_KEY)||'[]');return Array.isArray(rows)?rows.filter(x=>x&&typeof x.title==='string'&&typeof x.completed_at==='string').slice(0,30):[]}catch{return[]}}
+function saveQuizHistory(item){const rows=[item,...readQuizHistory()].slice(0,30);try{localStorage.setItem(QUIZ_HISTORY_KEY,JSON.stringify(rows))}catch(e){say('Hasil tersimpan di server, tetapi riwayat lokal tidak dapat disimpan karena penyimpanan browser penuh.')}renderQuizHistory()}
+function renderQuizHistory(){const host=document.getElementById('abs-quiz-history');if(!host)return;const rows=readQuizHistory();host.innerHTML=rows.length?rows.map(x=>'<article class="abs-item"><div class="abs-row"><b>'+esc(x.title)+'</b><span class="abs-pill">'+esc(x.score)+'/100</span></div><p>'+esc(x.correct)+' dari '+esc(x.total)+' jawaban benar</p><small>'+new Date(x.completed_at).toLocaleString('id-ID')+'</small></article>').join(''):'<p class="abs-muted">Belum ada riwayat. Hasil latihan akan muncul di sini setelah kuis selesai.</p>'}
 function anonymousSessionId(){let id=sessionStorage.getItem('abs-session-id');if(!id){id=crypto.randomUUID();sessionStorage.setItem('abs-session-id',id)}return id}
 async function playQuiz(id){
  const [qz,qs]=await Promise.all([
@@ -223,6 +229,7 @@ async function playQuiz(id){
   const r=await db.rpc('submit_public_quiz_attempt',{p_quiz_id:id,p_answers:answers,p_session_id:anonymousSessionId(),p_duration_seconds:null});
   if(r.error)return say(r.error.message);
   const a=r.data,review=a.review||[];
+  saveQuizHistory({quiz_id:id,title:qz.data.title,score:a.score,correct:a.correct_answers,total:a.total_questions,completed_at:new Date().toISOString()});
   document.getElementById('quiz-result').innerHTML='<h4>Hasil Quiz</h4><p><b>Skor '+esc(a.score)+'/100</b> · Benar '+esc(a.correct_answers)+' dari '+esc(a.total_questions)+'</p>'+
    review.map((x,i)=>'<article class="abs-item"><b>'+(i+1)+'. '+esc(x.question_text)+'</b><p>Jawabanmu: '+esc(x.options?.[x.selected_index]??'—')+'</p><p>Jawaban benar: <b>'+esc(x.options?.[x.correct_index]??'')+'</b></p><p>'+esc(x.explanation||'Tidak ada pembahasan.')+'</p></article>').join('');
   document.getElementById('submit-abs-quiz').disabled=true;
