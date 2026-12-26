@@ -9,21 +9,68 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 const card=(title,body,meta='')=>'<article class="abs-db-card"><h3>'+esc(title)+'</h3>'+(meta?'<div class="abs-db-meta">'+esc(meta)+'</div>':'')+body+'</article>';
 const notice=(id,msg)=>{const el=$(id);if(el)el.innerHTML='<div class="abs-db-notice" role="status">'+esc(msg)+'</div>'};
 function yt(url,title){try{const u=new URL(url);let id=u.hostname.includes('youtu.be')?u.pathname.split('/').filter(Boolean)[0]:u.searchParams.get('v');if(!id&&u.hostname.includes('youtube.com'))id=u.pathname.split('/').filter(Boolean).pop();if(!/^[\w-]{11}$/.test(id||''))return '<a href="'+esc(url)+'" target="_blank" rel="noopener">Tonton video</a>';return '<iframe loading="lazy" title="'+esc(title)+'" src="https://www.youtube-nocookie.com/embed/'+id+'" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>'}catch{return '<a href="'+esc(url)+'" target="_blank" rel="noopener">Tonton video</a>'}}
-async function loadMaterials(){
- const host=$('abs-published-materials');if(!host)return;
- const r=await db.from('materials').select('id,title,description,subject,topic,pdf_path,youtube_url,video_title,external_url,created_at').eq('is_published',true).order('sort_order').order('created_at',{ascending:false});
- if(r.error){notice(host.id,'Materi belum dapat dimuat. Coba beberapa saat lagi.');return}
- if(!r.data?.length){host.innerHTML='';return}
- const items=[];
- for(const x of r.data){
-  let pdf='';
-  if(x.pdf_path){const signed=await db.storage.from('abs-materials').createSignedUrl(x.pdf_path,3600);if(!signed.error&&signed.data?.signedUrl)pdf='<details><summary>Baca PDF di halaman</summary><iframe title="PDF '+esc(x.title)+'" src="'+signed.data.signedUrl+'" loading="lazy" style="width:100%;height:520px;border:1px solid #eee;border-radius:12px"></iframe><p><a href="'+signed.data.signedUrl+'" target="_blank" rel="noopener">Buka PDF di tab baru</a></p></details>'}
-  const video=x.youtube_url?'<div>'+yt(x.youtube_url,x.video_title||x.title)+'</div>':'';
-  const ext=x.external_url?'<p><a href="'+esc(x.external_url)+'" target="_blank" rel="noopener">Sumber / latihan tambahan ↗</a></p>':'';
-  items.push(card(x.title,(x.description?'<p>'+esc(x.description)+'</p>':'')+pdf+video+ext,[x.subject,x.topic].filter(Boolean).join(' · ')));
- }
- host.innerHTML='<h2>Materi terbaru dari pengelola</h2>'+items.join('');
+const roomMaterials={indo:[],english:[]};
+function youtubeEmbed(url,title){
+ try{
+  const u=new URL(url);let id=u.hostname.includes('youtu.be')?u.pathname.split('/').filter(Boolean)[0]:u.searchParams.get('v');
+  if(!id&&u.hostname.includes('youtube.com'))id=u.pathname.split('/').filter(Boolean).pop();
+  if(!/^[\\w-]{11}$/.test(id||''))return '<p><a href="'+esc(url)+'" target="_blank" rel="noopener">Tonton video di YouTube ↗</a></p>';
+  return '<div style="position:relative;width:100%;padding-top:56.25%;overflow:hidden;border-radius:14px;background:#17131e"><iframe loading="lazy" title="'+esc(title)+'" src="https://www.youtube-nocookie.com/embed/'+id+'" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>';
+ }catch{return '<p><a href="'+esc(url)+'" target="_blank" rel="noopener">Tonton video di YouTube ↗</a></p>'}
 }
+function roomKey(subject){return subject==='Bahasa Indonesia'?'indo':subject==='Bahasa Inggris'?'english':null}
+function renderRoomCards(lang){
+ const host=$(lang==='indo'?'indoSubList':'englishSubList');
+ const search=$(lang==='indo'?'indoSearch':'englishSearch');
+ const count=$(lang==='indo'?'indoCount':'englishCount');
+ if(!host)return;
+ const groups=roomMaterials[lang]||[];
+ const term=(search?.value||'').trim().toLowerCase();
+ const visible=groups.filter(g=>(g.topic+' '+g.items.map(x=>x.title+' '+(x.description||'')).join(' ')).toLowerCase().includes(term));
+ host.innerHTML=visible.length?visible.map((g,i)=>'<article class="card"><span class="tag">SUBMATERI '+(i+1)+'</span><h3>'+esc(g.topic)+'</h3><p>'+esc(g.description||'Video dan PDF pembelajaran tersedia di submateri ini.')+'</p><button class="btn small" type="button" data-open-room="'+esc(lang)+'" data-open-index="'+groups.indexOf(g)+'">Buka submateri →</button></article>').join(''):'<article class="card"><h3>Belum ada submateri</h3><p>Submateri akan muncul di sini setelah pengelola ABS menambahkan dan memublikasikannya dari dashboard admin.</p></article>';
+ host.querySelectorAll('[data-open-room]').forEach(btn=>btn.addEventListener('click',()=>openRoomLesson(btn.dataset.openRoom,Number(btn.dataset.openIndex))));
+ if(count)count.textContent=groups.length?(visible.length+' submateri tersedia.'):'Belum ada submateri yang dipublikasikan.';
+}
+async function openRoomLesson(lang,index){
+ const group=roomMaterials[lang]?.[index],panel=$(lang==='indo'?'indoLesson':'englishLesson');
+ if(!group||!panel)return;
+ panel.style.display='block';
+ panel.innerHTML='<span class="tag">ABS • SUBMATERI</span><h1>'+esc(group.topic)+'</h1>'+(group.description?'<p class="lead">'+esc(group.description)+'</p>':'');
+ const videos=group.items.filter(x=>x.youtube_url);
+ const pdfs=group.items.filter(x=>x.pdf_path);
+ if(videos.length){
+  panel.innerHTML+='<div class="subject" style="margin-top:14px"><h2>🎬 Video pembelajaran</h2>'+videos.map(x=>'<div style="margin:16px 0"><h3>'+esc(x.video_title||x.title)+'</h3>'+youtubeEmbed(x.youtube_url,x.video_title||x.title)+(x.description?'<p>'+esc(x.description)+'</p>':'')+'</div>').join('')+'</div>';
+ }
+ if(pdfs.length){
+  const links=[];
+  for(const x of pdfs){
+   const signed=await db.storage.from('abs-materials').createSignedUrl(x.pdf_path,3600);
+   if(!signed.error&&signed.data?.signedUrl)links.push('<p style="margin:10px 0"><a class="btn small" href="'+esc(signed.data.signedUrl)+'" target="_blank" rel="noopener">📄 Buka PDF: '+esc(x.title)+' ↗</a></p>');
+  }
+  panel.innerHTML+='<div class="subject" style="margin-top:14px"><h2>📄 Akses materi PDF</h2><p>PDF dibuka sebagai file tersendiri agar halaman belajar tetap ringkas.</p>'+(links.join('')||'<p>File PDF belum dapat diakses. Coba muat ulang halaman.</p>')+'</div>';
+ }
+ const extras=group.items.filter(x=>x.external_url);
+ if(extras.length)panel.innerHTML+='<div class="subject" style="margin-top:14px"><h2>🔗 Referensi tambahan</h2>'+extras.map(x=>'<p><a href="'+esc(x.external_url)+'" target="_blank" rel="noopener">'+esc(x.title||'Buka referensi')+' ↗</a></p>').join('')+'</div>';
+ if(!videos.length&&!pdfs.length)panel.innerHTML+='<p>Konten untuk submateri ini belum tersedia.</p>';
+ panel.innerHTML+='<button class="btn light small" type="button" data-close-room>← Kembali ke daftar submateri</button>';
+ panel.querySelector('[data-close-room]').addEventListener('click',()=>{panel.style.display='none';});
+ panel.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function loadMaterials(){
+ const r=await db.from('materials').select('id,title,description,subject,topic,pdf_path,youtube_url,video_title,external_url,created_at').eq('is_published',true).order('created_at',{ascending:true});
+ if(r.error){['indoSubList','englishSubList'].forEach(id=>notice(id,'Materi belum dapat dimuat. Coba beberapa saat lagi.'));return}
+ roomMaterials.indo=[];roomMaterials.english=[];
+ const grouped={indo:new Map(),english:new Map()};
+ for(const x of (r.data||[])){
+  const lang=roomKey(x.subject);if(!lang)continue;
+  const topic=(x.topic||x.title||'Submateri').trim();
+  if(!grouped[lang].has(topic))grouped[lang].set(topic,{topic,description:x.description||'',items:[]});
+  const g=grouped[lang].get(topic);g.items.push(x);if(!g.description&&x.description)g.description=x.description;
+ }
+ for(const lang of ['indo','english'])roomMaterials[lang]=Array.from(grouped[lang].values());
+ renderRoomCards('indo');renderRoomCards('english');
+}
+['indoSearch','englishSearch'].forEach((id,i)=>{const el=$(id);if(el)el.addEventListener('input',()=>renderRoomCards(i===0?'indo':'english'))});
 async function loadVocabulary(){
  const body=$('vocabRows'),search=$('vocabSearch'),note=$('vocabLevelNote'),host=$('abs-published-vocabulary');
  if(!body)return;
