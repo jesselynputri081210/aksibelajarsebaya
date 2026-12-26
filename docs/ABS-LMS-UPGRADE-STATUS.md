@@ -74,3 +74,14 @@ Date: 26 December 2026
 - GitHub Actions checks JavaScript syntax; it is not a browser-based end-to-end test.
 - PDF viewer now checks that a signed HTTP(S) URL exists before rendering an iframe or download link; a failed signed-URL request shows a clear fallback instead of embedding the current page.
 - GitHub Actions syntax checks passed for the registration and PDF fallback frontend changes; this is not a real browser upload/viewing test.
+
+## Admin dashboard audit — 26 December 2026
+
+- Reviewed the admin content, registration, Q&A, quiz, question, vocabulary, game, cheat-sheet, material-child-resource and Storage flows.
+- Confirmed the `abs-materials` bucket is private, accepts only `application/pdf`, and has a 10 MiB file-size limit. Storage object policies restrict upload/update/delete to the ABS admin and allow reads only for published material files (plus admin access).
+- Confirmed admin table policies for the reviewed content tables use `private.is_abs_admin()`; anonymous/public reads are limited to published content. Registration update/read/delete are admin-only.
+- Fixed the question form so a blank answer-index field is rejected instead of silently becoming option A. If saving its answer-key row fails, the newly created question is cleaned up to avoid an orphan.
+- Added HTTP(S) URL validation to the admin's new-game form.
+- Made new material creation clean up its just-created draft, child metadata, and any uploaded PDF objects if video/source/PDF metadata or PDF pointer setup fails. Publication failure intentionally leaves the content as a draft for recovery.
+- These frontend changes are committed on the working branch. The latest GitHub Actions run is queued; do not call this commit CI-verified until that run completes.
+- Browser-based admin OAuth, upload, edit, delete and mobile checks remain unverified. No production deployment was made.
