@@ -16,8 +16,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: Check LMS JavaScript syntax
         run: node --check lms.js
+      - name: Check ABS email Edge Function
+        run: deno check supabase/functions/abs-email-reminders/index.ts
       - name: Check inline JavaScript in the website
         run: |
           node <<'NODE'
