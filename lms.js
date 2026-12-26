@@ -48,7 +48,7 @@ async function loadContent(){
     '<h4>4. Quiz</h4>'+(quiz?'<p>'+esc(quiz.description||'Kerjakan kuis setelah mempelajari materi.')+'</p><button class="abs-btn" data-quiz="'+quiz.id+'">Mulai quiz</button>':'<p class="abs-muted">Quiz materi belum dipublikasikan.</p>')+
    '</article>';
   }).join('');
-  const otherQuizzes=(q.data||[]).filter(x=>!x.material_id);
+  const otherQuizzes=(q.data||[]).filter(x=>!x.material_id&&x.quiz_type!=='diagnostic');
   out.innerHTML=
    panel('Pendaftaran peserta','<form id="abs-register">'+inp('Nama lengkap','full_name')+inp('Email wali / peserta (opsional)','email','email')+inp('Kelas','class_name')+inp('Sekolah','school')+inp('Fokus belajar','focus')+'<label><input type="checkbox" name="guardian_consent" required> Saya sudah mendapat izin orang tua/wali.</label>'+btn('Kirim pendaftaran')+'</form>')+
    panel('Assessment Program — Pre-test & Post-test','<p>ABS menggunakan <b>tes tertulis (paper-based)</b> sebelum dan sesudah rangkaian pembelajaran.</p><ul><li><b>Pre-test:</b> untuk melihat kemampuan awal peserta.</li><li><b>Post-test:</b> untuk mengevaluasi perkembangan setelah pembelajaran.</li></ul><p class="abs-muted">Tes dikerjakan secara tertulis, bukan melalui quiz online di website. Hasilnya dicatat oleh pengelola untuk evaluasi program.</p>')+
