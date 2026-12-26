@@ -24,8 +24,8 @@ jobs:
           const fs = require('node:fs');
           for (const file of ['index.html', 'admin/index.html']) {
             const html = fs.readFileSync(file, 'utf8');
-            const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-              .filter(match => !/\\bsrc\\s*=/.test(match[1]) && match[2].trim());
+            const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+              .filter(match => !/\bsrc\s*=/.test(match[1]) && match[2].trim());
             for (const [index, match] of scripts.entries()) {
               try { new Function(match[2]); }
               catch (error) { throw new Error(file + ' inline script ' + (index + 1) + ': ' + error.message); }
