@@ -43,6 +43,9 @@ Date: 26 December 2026
 - Anonymous quiz read test passed: diagnostic quiz questions are hidden; a published practice quiz returns its 5 questions.
 - Database guard tests passed for quiz publication requirements and for blocking question/key edits while published.
 - Storage bucket and access policies were checked.
+- Registration security was tightened: public submissions can only insert application fields, must retain `status = 'new'`, and must include guardian consent. Anonymous smoke insert passed and was rolled back; anon/authenticated roles cannot set `status`.
+- Internal `private` helper execution was restricted to the exact public-wrapper/admin functions required; direct anonymous access to answer-key helpers and trigger functions is denied.
+- Security Advisor recheck reports only the pre-existing leaked-password-protection warning.
 
 ## Remaining blockers before production deployment
 
