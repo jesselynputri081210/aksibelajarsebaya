@@ -27,7 +27,7 @@ A pre-upgrade database snapshot was created in Supabase schema `abs_backup_20261
 - Added relational tables for multiple YouTube videos, references, and PDFs per material.
 - Updated the learning-material display order to Video Learning → Sources / References → PDF Material → Quiz.
 - Added public quiz-question and quiz-submission RPCs. Correct answers are returned only after submission.
-- Added anonymous public Q&A submission with a question reference code.\n- Added a public explanation of the paper-based pre-test and post-test. Admin can enter each participant's paper scores and dates; impact averages use those recorded scores.\n- Moved privileged RPC implementations into the non-exposed private schema; public API functions now act as invoker wrappers.
+- Added anonymous public Q&A submission with a question reference code.\n- Added a public explanation of the paper-based pre-test and post-test. Admin can enter each participant's paper scores and dates; impact averages use those recorded scores. The existing diagnostic quiz is retained in the database but excluded from public online quiz play.\n- Moved privileged RPC implementations into the non-exposed private schema; public API functions now act as invoker wrappers.
 - Added a database guard that prevents publishing a material-linked quiz unless it contains exactly 10 active questions.
 - Added a SQL migration file under `supabase/migrations/`.
 
