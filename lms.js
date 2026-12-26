@@ -148,9 +148,12 @@ async function loadAdminOverview(){
   db.from('qa_questions').select('id',{count:'exact',head:true}).eq('status','pending'),
   db.from('registrations').select('pretest_score,posttest_score')
  ]);
+ const failed=[regs,users,materials,quizzes,attempts,qa,scoreRows].find(x=>x.error);
+ const host=document.getElementById('admin-overview');
+ if(failed){if(host)host.innerHTML='<p class="abs-muted">Ringkasan admin gagal dimuat: '+esc(failed.error.message)+'</p>';return}
  const avg=(rows,key)=>{const valid=(rows||[]).filter(x=>x[key]!==null&&x[key]!==undefined);return valid.length?valid.reduce((sum,x)=>sum+Number(x[key]),0)/valid.length:null};
  const preAvg=avg(scoreRows.data,'pretest_score'),postAvg=avg(scoreRows.data,'posttest_score'),gain=preAvg!==null&&postAvg!==null?postAvg-preAvg:null;
- const el=document.getElementById('admin-overview');if(el)el.innerHTML=panel('Ringkasan admin & dampak','<div class="abs-grid">'+[['Pendaftaran',regs.count],['Akun admin',users.count],['Materi',materials.count],['Kuis',quizzes.count],['Percobaan quiz online',attempts.count],['Q&A menunggu',qa.count],['Rata-rata pre-test tertulis',preAvg===null?'—':preAvg.toFixed(1)],['Rata-rata post-test tertulis',postAvg===null?'—':postAvg.toFixed(1)],['Perubahan rata-rata',gain===null?'Belum cukup data':(gain>0?'+':'')+gain.toFixed(1)+' poin']].map(x=>'<article class="abs-item"><b>'+(x[1]??'—')+'</b><p>'+x[0]+'</p></article>').join('')+'</div><p class="abs-muted">Nilai pre-test dan post-test diambil dari hasil tes tertulis yang dimasukkan admin pada data peserta. Rata-rata hanya dihitung dari nilai yang tersedia.</p>');
+ const el=document.getElementById('admin-overview');if(el)el.innerHTML=panel('Ringkasan admin & dampak','<div class="abs-grid">'+[['Pendaftaran',regs.count],['Profil pengguna',users.count],['Materi',materials.count],['Kuis',quizzes.count],['Percobaan quiz online',attempts.count],['Q&A menunggu',qa.count],['Rata-rata pre-test tertulis',preAvg===null?'—':preAvg.toFixed(1)],['Rata-rata post-test tertulis',postAvg===null?'—':postAvg.toFixed(1)],['Perubahan rata-rata',gain===null?'Belum cukup data':(gain>0?'+':'')+gain.toFixed(1)+' poin']].map(x=>'<article class="abs-item"><b>'+(x[1]??'—')+'</b><p>'+x[0]+'</p></article>').join('')+'</div><p class="abs-muted">Nilai pre-test dan post-test diambil dari hasil tes tertulis yang dimasukkan admin pada data peserta. Rata-rata hanya dihitung dari nilai yang tersedia.</p>');
 }
 async function loadAdminContent(){
  const [m,v,g,q,s,vid,src,pdf,questions,answerKeys]=await Promise.all([
