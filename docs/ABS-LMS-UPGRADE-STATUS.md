@@ -27,7 +27,7 @@ A pre-upgrade database snapshot was created in Supabase schema `abs_backup_20261
 - Added relational tables for multiple YouTube videos, references, and PDFs per material.
 - Updated the learning-material display order to Video Learning → Sources / References → PDF Material → Quiz.
 - Added public quiz-question and quiz-submission RPCs. Correct answers are returned only after submission.
-- Added anonymous public Q&A submission with a question reference code.
+- Added anonymous public Q&A submission with a question reference code.\n- Moved privileged RPC implementations into the non-exposed private schema; public API functions now act as invoker wrappers.
 - Added a database guard that prevents publishing a material-linked quiz unless it contains exactly 10 active questions.
 - Added a SQL migration file under `supabase/migrations/`.
 
@@ -45,7 +45,7 @@ A pre-upgrade database snapshot was created in Supabase schema `abs_backup_20261
 - Full participant management, paper pre-test/post-test data entry, and impact analytics.
 - Anonymous activity analytics beyond quiz attempts.
 - AI question generation (requires a secured AI API configuration).
-- Full cross-device Q&A status lookup.
+- Full cross-device Q&A status lookup.\n- Supabase security advisor still reports the existing leaked-password-protection setting as disabled; it should be enabled in Auth settings.
 - Production deployment.
 
 ## Safety and deployment
