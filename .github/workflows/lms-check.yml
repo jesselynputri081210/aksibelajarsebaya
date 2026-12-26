@@ -1,7 +1,7 @@
-name: ABS LMS integration check
+name: ABS dashboard syntax check
 on:
   push:
-    branches: [abs-lms-production-integration, abs-site-refresh]
+    branches: [abs-lms-production-integration]
   pull_request:
     branches: [abs-site-refresh]
 jobs:
@@ -14,3 +14,15 @@ jobs:
           node-version: 22
       - name: Check LMS JavaScript syntax
         run: node --check lms.js
+      - name: Extract and check admin dashboard JavaScript
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("admin/index.html").read_text()
+          scripts = re.findall(r"<script>([\\s\\S]*?)</script>", html)
+          if not scripts:
+              raise SystemExit("No inline admin script found")
+          Path("/tmp/abs-admin.js").write_text("\\n".join(scripts))
+          PY
+          node --check /tmp/abs-admin.js
