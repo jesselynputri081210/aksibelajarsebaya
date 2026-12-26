@@ -44,7 +44,7 @@ Date: 26 December 2026
 - Database guard tests passed for quiz publication requirements and for blocking question/key edits while published.
 - Storage bucket and access policies were checked.
 - Registration security was tightened: public submissions can only insert application fields, must retain `status = 'new'`, and must include guardian consent. Anonymous smoke insert passed and was rolled back; anon/authenticated roles cannot set `status`.
-- Internal `private` helper execution was restricted to the exact public-wrapper/admin functions required; direct anonymous access to answer-key helpers and trigger functions is denied.
+- Private schema helper functions are kept outside the exposed REST API schema. Public Q&A wrappers use SECURITY INVOKER; their internal Q&A helpers remain narrowly scoped SECURITY DEFINER functions. Anonymous roles cannot read the private rate-limit table or secret.
 - Security Advisor recheck reports only the pre-existing leaked-password-protection warning.
 
 ## Remaining blockers before production deployment
@@ -87,3 +87,15 @@ Date: 26 December 2026
 - Browser-based admin OAuth, upload, edit, delete and mobile checks remain unverified. No production deployment was made.
 
 - Question editing now restores the previous question fields if the paired answer-key write fails, reducing the chance of a split question/key state.
+
+
+## Latest Q&A and admin audit — 26 December 2026
+
+- Added database-side Q&A throttling: up to 3 submissions per 15-minute window per client network address when the Supabase request includes a trusted proxy IP header. This is not a complete bot defense if that header is absent; a production edge challenge such as Turnstile would provide stronger abuse resistance.
+- The rate-limit fingerprint is HMAC-SHA256 with a random key held in a private table; raw client IP addresses are not stored. Anonymous/authenticated roles cannot read the rate-limit table or HMAC secret.
+- Changed the public Q&A RPC wrappers to SECURITY INVOKER; their internal helpers remain in the non-exposed private schema. Anonymous submission smoke test returned a reference code, and the test insert was rolled back (zero test rows remained).
+- Security Advisor no longer reports the two public Q&A SECURITY DEFINER warnings. Its only remaining finding is the pre-existing Auth leaked-password-protection setting.
+- Added anonymous quiz-attempt history to the admin dashboard (latest 100): quiz title, score, correct answers, duration and timestamp. It intentionally shows no student identity. The table's RLS policy restricts reads to ABS admins.
+- Verified the anonymous_quiz_attempts schema and quiz foreign-key relationship used by the admin history query. All public base tables checked have RLS enabled.
+- GitHub Actions run 51885824015 completed successfully for commit b08a135603114ade77777ce2f5567b0ffc526e76. This verifies syntax checks only, not browser end-to-end behavior.
+- The Q&A rate limit is a basic safeguard, not a guarantee against distributed abuse. Do not describe it as complete anti-spam protection.
