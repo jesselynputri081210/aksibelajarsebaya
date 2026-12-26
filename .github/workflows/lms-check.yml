@@ -1,9 +1,9 @@
-name: ABS LMS integration check
+name: ABS student-admin integration check
 on:
   push:
-    branches: [abs-lms-production-integration]
+    branches: [feature/abs-student-admin-integration]
   pull_request:
-    branches: [abs-site-refresh]
+    branches: [abs-lms-production-integration]
 jobs:
   syntax:
     runs-on: ubuntu-latest
@@ -12,5 +12,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check LMS JavaScript syntax
+      - name: Check student integration JavaScript
         run: node --check lms.js
+      - name: Check inline scripts in student and admin pages
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          let index = 0;
+          for (const file of ['index.html', 'admin/index.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+              .filter(match => !/\bsrc\s*=/.test(match[1]))
+              .map(match => match[2].trim())
+              .filter(Boolean);
+            for (const script of scripts) {
+              fs.writeFileSync('/tmp/abs-inline-' + index + '.js', script);
+              index++;
+            }
+          }
+          if (!index) throw new Error('No inline scripts found');
+          fs.writeFileSync('/tmp/abs-inline-count', String(index));
+          NODE
+          count=$(cat /tmp/abs-inline-count)
+          for i in $(seq 0 $((count - 1))); do node --check "/tmp/abs-inline-$i.js"; done
