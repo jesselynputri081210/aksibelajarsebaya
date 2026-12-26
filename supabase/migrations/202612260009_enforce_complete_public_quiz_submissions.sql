@@ -13,6 +13,7 @@ DECLARE
   q record;
   total integer := 0;
   active_total integer := 0;
+  answer_count integer := 0;
   correct integer := 0;
   chosen integer;
   chosen_text text;
@@ -37,7 +38,8 @@ BEGIN
   FROM public.questions x
   WHERE x.quiz_id = p_quiz_id AND x.is_active = true;
 
-  IF jsonb_object_length(p_answers) <> active_total THEN
+  SELECT count(*)::integer INTO answer_count FROM jsonb_object_keys(p_answers);
+  IF answer_count <> active_total THEN
     RAISE EXCEPTION 'Submit exactly one answer for every active question.';
   END IF;
 
