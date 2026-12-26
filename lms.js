@@ -49,23 +49,26 @@ async function openRoomLesson(lang,index){
   }
   panel.innerHTML+='<div class="subject" style="margin-top:14px"><h2>📄 Akses materi PDF</h2><p>PDF dibuka sebagai file tersendiri agar halaman belajar tetap ringkas.</p>'+(links.join('')||'<p>File PDF belum dapat diakses. Coba muat ulang halaman.</p>')+'</div>';
  }
- const extras=group.items.filter(x=>x.external_url);
- if(extras.length)panel.innerHTML+='<div class="subject" style="margin-top:14px"><h2>🔗 Referensi tambahan</h2>'+extras.map(x=>'<p><a href="'+esc(x.external_url)+'" target="_blank" rel="noopener">'+esc(x.title||'Buka referensi')+' ↗</a></p>').join('')+'</div>';
  if(!videos.length&&!pdfs.length)panel.innerHTML+='<p>Konten untuk submateri ini belum tersedia.</p>';
+ const source=group.items.map(x=>(x.source||'').trim()).find(Boolean);
+ if(source)panel.innerHTML+='<p class="smallnote" style="margin-top:16px"><b>Sumber:</b> '+esc(source)+'</p>';
+ const quizHost=document.createElement('div');quizHost.id='subtopic-quizzes';panel.appendChild(quizHost);
+ const quizRows=await db.from('quizzes').select('id,title,description,difficulty').eq('is_published',true).eq('quiz_type','material_quiz').in('material_id',group.ids);
+ if(!quizRows.error&&quizRows.data?.length){quizHost.innerHTML='<div class="subject" style="margin-top:16px"><h2>📝 Kuis Submateri</h2>'+quizRows.data.map(q=>'<article class="card" style="margin:10px 0;padding:14px"><h3>'+esc(q.title)+'</h3>'+(q.description?'<p>'+esc(q.description)+'</p>':'')+'<button class="btn small" type="button" data-subtopic-quiz="'+q.id+'">Kerjakan kuis →</button></article>').join('')+'</div>';quizHost.querySelectorAll('[data-subtopic-quiz]').forEach(btn=>btn.onclick=async()=>{await openQuiz(btn.dataset.subtopicQuiz,quizHost);const back=document.createElement('button');back.className='btn light small';back.type='button';back.textContent='← Kembali ke submateri';back.onclick=()=>openRoomLesson(lang,index);quizHost.prepend(back);});}
  panel.innerHTML+='<button class="btn light small" type="button" data-close-room>← Kembali ke daftar submateri</button>';
  panel.querySelector('[data-close-room]').addEventListener('click',()=>{panel.style.display='none';});
  panel.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function loadMaterials(){
- const r=await db.from('materials').select('id,title,description,subject,topic,pdf_path,youtube_url,video_title,external_url,created_at').eq('is_published',true).order('created_at',{ascending:true});
+ const r=await db.from('materials').select('id,title,description,subject,topic,pdf_path,youtube_url,video_title,source,created_at').eq('is_published',true).order('created_at',{ascending:true});
  if(r.error){['indoSubList','englishSubList'].forEach(id=>notice(id,'Materi belum dapat dimuat. Coba beberapa saat lagi.'));return}
  roomMaterials.indo=[];roomMaterials.english=[];
  const grouped={indo:new Map(),english:new Map()};
  for(const x of (r.data||[])){
   const lang=roomKey(x.subject);if(!lang)continue;
   const topic=(x.topic||x.title||'Submateri').trim();
-  if(!grouped[lang].has(topic))grouped[lang].set(topic,{topic,description:x.description||'',items:[]});
-  const g=grouped[lang].get(topic);g.items.push(x);if(!g.description&&x.description)g.description=x.description;
+  if(!grouped[lang].has(topic))grouped[lang].set(topic,{topic,description:x.description||'',items:[],ids:[]});
+  const g=grouped[lang].get(topic);g.items.push(x);g.ids.push(x.id);if(!g.description&&x.description)g.description=x.description;
  }
  for(const lang of ['indo','english'])roomMaterials[lang]=Array.from(grouped[lang].values());
  renderRoomCards('indo');renderRoomCards('english');
