@@ -23,7 +23,7 @@ A pre-upgrade database snapshot was created in Supabase schema `abs_backup_20261
 - Removed public student account registration/login from the learning area; public content is intended to be usable without student accounts.
 - Added Google OAuth as the admin sign-in entry point. Supabase Google provider setup is still required before it can authenticate.
 - Admin login is available through `/?admin=1` so the existing `/admin` Netlify CMS path is not overwritten.
-- Hardened the new-user database trigger so new accounts receive the student role and cannot claim admin automatically. The existing admin profile is preserved.
+- Hardened the new-user database trigger so new accounts receive the student role and cannot claim admin automatically. The existing admin profile is preserved.\n- Bound admin authorization to the existing founder email in a private, non-exposed allowlist. Only that existing admin identity is authorized.
 - Added relational tables for multiple YouTube videos, references, and PDFs per material.
 - Updated the learning-material display order to Video Learning → Sources / References → PDF Material → Quiz.
 - Added public quiz-question and quiz-submission RPCs. Correct answers are returned only after submission.
