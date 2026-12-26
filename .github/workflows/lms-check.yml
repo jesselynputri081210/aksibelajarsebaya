@@ -18,3 +18,18 @@ jobs:
           node-version: 22
       - name: Check LMS JavaScript syntax
         run: node --check lms.js
+      - name: Check inline JavaScript in the website
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          for (const file of ['index.html', 'admin/index.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+              .filter(match => !/\\bsrc\\s*=/.test(match[1]) && match[2].trim());
+            for (const [index, match] of scripts.entries()) {
+              try { new Function(match[2]); }
+              catch (error) { throw new Error(file + ' inline script ' + (index + 1) + ': ' + error.message); }
+            }
+            console.log(file + ': ' + scripts.length + ' inline script(s) passed');
+          }
+          NODE
