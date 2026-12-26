@@ -99,3 +99,16 @@ Date: 26 December 2026
 - Verified the anonymous_quiz_attempts schema and quiz foreign-key relationship used by the admin history query. All public base tables checked have RLS enabled.
 - GitHub Actions run 51885824015 completed successfully for commit b08a135603114ade77777ce2f5567b0ffc526e76. This verifies syntax checks only, not browser end-to-end behavior.
 - The Q&A rate limit is a basic safeguard, not a guarantee against distributed abuse. Do not describe it as complete anti-spam protection.
+
+## Email reminders — 26 December 2026
+
+- Added optional `email_reminders_consent` and timestamp fields to registrations. Existing participants remain opted out by default.
+- Registration form has a separate optional reminder opt-in; a valid email is required if the participant selects it. The existing parent/guardian permission checkbox remains required.
+- Added per-registration random unsubscribe tokens and an explicit confirmation page/button so automated email link scanners do not unsubscribe participants merely by opening the URL.
+- Added `abs_email_delivery_log` with RLS enabled and no anon/authenticated access. It tracks campaign, ISO week, provider message ID and send status.
+- Deployed Supabase Edge Function `abs-email-reminders`, version 3. It sends only to registrations with consent=true, email present, and status accepted/active. It authenticates scheduled POST requests by comparing the Authorization bearer value with the server-side service-role key.
+- Enabled pg_cron and pg_net; scheduled jobs are active: Wednesday 02:00 UTC (09:00 Jakarta) for Weekly Challenge and Friday 02:00 UTC (09:00 Jakarta) for study reminders.
+- Cron jobs intentionally do nothing until Vault contains secret `ABS_SERVICE_ROLE_KEY`. Edge Function also requires secrets `RESEND_API_KEY` and `RESEND_FROM_EMAIL`; `ABS_SITE_URL` is optional. No API keys have been added to the repository or chat.
+- Setup guide: `docs/ABS-EMAIL-REMINDERS-SETUP.md`.
+- Deno type-check was added to GitHub Actions. First run found a variable mapping issue, which was fixed and redeployed as function version 3. The latest workflow run for commit `7b828f95c0c8ddbacaac3072e19247555e330c0e` is queued at the time of this note; do not mark the check passed until it completes.
+- No email has been sent; provider secrets and a verified sender domain still need to be configured by the project account owner/guardian. No production site deployment has been performed.
