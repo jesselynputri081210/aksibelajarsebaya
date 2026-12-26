@@ -2,6 +2,7 @@
 const URL='https://wnlodwouojmitpqkuwjj.supabase.co',KEY='sb_publishable_bpCy0kGfDNYDp75B6Ys8QA_GqNlR3QQ';
 const db=window.supabase.createClient(URL,KEY),root=document.getElementById('abs-lms-root');let user=null,profile=null;
 const esc=s=>String(s||'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c])).replace(/'/g,'&#39;');
+const safeHttpUrl=value=>{try{const u=new URL(String(value||''));return (u.protocol==='https:'||u.protocol==='http:')?u.href:null}catch{return null}};
 const panel=(t,b)=>'<section class="abs-panel"><h2>'+t+'</h2>'+b+'</section>';
 const inp=(label,name,type='text')=>'<label class="abs-label">'+label+'<input class="abs-input" name="'+name+'" type="'+type+'"></label>';
 const btn=t=>'<button class="abs-btn" type="submit">'+t+'</button>';
@@ -43,7 +44,7 @@ async function loadContent(){
    const quiz=(q.data||[]).find(y=>y.material_id===x.id);
    return '<article class="abs-item abs-material"><h3>'+esc(x.title)+'</h3><p>'+esc(x.description||x.topic||'')+'</p>'+
     '<h4>1. Video Learning</h4>'+(mv.length?mv.map((y,i)=>'<div class="abs-video-block"><p><b>Video '+(i+1)+' — '+esc(y.title||x.title)+'</b>'+(y.channel_name?' · '+esc(y.channel_name):'')+'</p>'+youtubeFrame(y.youtube_url,y.title||x.title)+'</div>').join(''):'<p class="abs-muted">Video belum tersedia.</p>')+
-    '<h4>2. Sources / References</h4>'+(ms.length?ms.map(y=>'<div class="abs-item"><b>'+esc(y.title||'Referensi')+'</b>'+(y.author_organization?' · '+esc(y.author_organization):'')+(y.publication?' · '+esc(y.publication):'')+(y.publication_year?' ('+esc(y.publication_year)+')':'')+(y.description?'<p>'+esc(y.description)+'</p>':'')+(y.source_url?'<p><a href="'+esc(y.source_url)+'" target="_blank" rel="noopener">Buka sumber ↗</a></p>':'')+'</div>').join(''):'<p class="abs-muted">Referensi belum ditambahkan.</p>')+
+    '<h4>2. Sources / References</h4>'+(ms.length?ms.map(y=>'<div class="abs-item"><b>'+esc(y.title||'Referensi')+'</b>'+(y.author_organization?' · '+esc(y.author_organization):'')+(y.publication?' · '+esc(y.publication):'')+(y.publication_year?' ('+esc(y.publication_year)+')':'')+(y.description?'<p>'+esc(y.description)+'</p>':'')+(safeHttpUrl(y.source_url)?'<p><a href="'+esc(safeHttpUrl(y.source_url))+'" target="_blank" rel="noopener noreferrer">Buka sumber ↗</a></p>':'')+'</div>').join(''):'<p class="abs-muted">Referensi belum ditambahkan.</p>')+
     '<h4>3. PDF Material</h4>'+(mp.length?mp.map(y=>'<div class="abs-item"><b>'+esc(y.title||'PDF materi')+'</b>'+(y.description?'<p>'+esc(y.description)+'</p>':'')+(y.storage_path?'<details><summary>Baca PDF di halaman</summary><iframe title="'+esc(y.title||x.title)+'" src="'+esc(y.pdf_link||'')+'" loading="lazy" style="width:100%;height:520px;border:1px solid #eee;border-radius:12px"></iframe></details><a href="'+esc(y.pdf_link||'')+'" target="_blank" rel="noopener">Buka / unduh PDF</a>':'<p class="abs-muted">File PDF belum terhubung.</p>')+'</div>').join(''):'<p class="abs-muted">PDF belum tersedia.</p>')+
     '<h4>4. Quiz</h4>'+(quiz?'<p>'+esc(quiz.description||'Kerjakan kuis setelah mempelajari materi.')+'</p><button class="abs-btn" data-quiz="'+quiz.id+'">Mulai quiz</button>':'<p class="abs-muted">Quiz materi belum dipublikasikan.</p>')+
    '</article>';
@@ -56,7 +57,7 @@ async function loadContent(){
    panel('Practice Corner & Weekly Challenge',(otherQuizzes.map(x=>'<article class="abs-item"><b>'+esc(x.title)+'</b><p>'+esc(x.description||'')+'</p><small>'+esc(x.quiz_type||'practice')+' · '+esc(x.difficulty||'medium')+'</small><p><button class="abs-btn" data-quiz="'+x.id+'">Mulai</button></p></article>').join('')||'Belum ada latihan yang dipublikasikan.'))+
    panel('Vocabulary','<input id="vsearch" class="abs-input" placeholder="Cari kata…"><div id="vlist">'+(v.data||[]).map(x=>'<article class="abs-item"><b>'+esc(x.word)+'</b> <small>'+esc(x.level)+'</small><p>'+esc(x.meaning)+'</p><small>'+esc(x.example)+'</small></article>').join('')+'</div>')+
    panel('Cheat Sheet',(cheats.data||[]).map(x=>'<article class="abs-item"><b>'+esc(x.title)+'</b><p>'+esc(x.description||x.topic||'')+'</p><div>'+esc(x.content_md||'')+'</div></article>').join('')||'Belum ada cheat sheet.')+
-   panel('Games',(g.data||[]).map(x=>'<article class="abs-item"><b>'+esc(x.title)+'</b><p>'+esc(x.description)+'</p><a target="_blank" rel="noopener" href="'+esc(x.url)+'">Buka game</a></article>').join('')||'Belum ada game.')+
+   panel('Games',(g.data||[]).map(x=>'<article class="abs-item"><b>'+esc(x.title)+'</b><p>'+esc(x.description)+'</p>'+(safeHttpUrl(x.url)?'<a target="_blank" rel="noopener noreferrer" href="'+esc(safeHttpUrl(x.url))+'">Buka game</a>':'<span class="abs-muted">Tautan game tidak valid.</span>')+'</article>').join('')||'Belum ada game.')+
    studentForm()+
    panel('Q&A Terjawab',(qa.data||[]).map(x=>'<article class="abs-item"><b>'+esc(x.question)+'</b><p>'+esc(x.answer)+'</p><small>'+esc(x.subject||'')+' · '+new Date(x.created_at).toLocaleDateString('id-ID')+'</small></article>').join('')||'Belum ada Q&A yang dipublikasikan.')+
    (profile?.role==='admin'&&isAdminRoute()?adminForms():'');
