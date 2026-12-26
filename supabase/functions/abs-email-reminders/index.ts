@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
       if (error) { failed++; continue; }
     } else {
       const { data: inserted, error } = await supabase.from("abs_email_delivery_log")
-        .insert({ registration_id: recipient.id, campaign, period_key, status: "processing" })
+        .insert({ registration_id: recipient.id, campaign, period_key: periodKey, status: "processing" })
         .select("id").single();
       if (error || !inserted) { skipped++; continue; }
       logId = inserted.id;
