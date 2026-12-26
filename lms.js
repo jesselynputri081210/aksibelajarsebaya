@@ -74,10 +74,25 @@ async function openQuiz(id,host){
  const qz=await db.from('quizzes').select('id,title,quiz_type').eq('id',id).eq('is_published',true).single();if(qz.error)return alert('Kuis belum tersedia.');
  const q=await db.rpc('get_published_quiz_questions',{p_quiz_id:id});if(q.error)return alert('Soal belum dapat dimuat: '+q.error.message);
  if(!q.data?.length)return alert('Kuis ini belum memiliki soal.');
- const questions=q.data;
- host.innerHTML='<div class="abs-db-card"><h2>'+esc(qz.data.title)+'</h2>'+authPanel()+'<form id="abs-quiz-form">'+questions.map((x,i)=>'<fieldset class="abs-db-card"><legend><b>'+(i+1)+'. '+esc(x.question_text)+'</b></legend>'+(x.options||[]).map((op,k)=>'<label style="display:block;margin:8px 0"><input type="radio" name="q_'+x.id+'" value="'+k+'" required> '+esc(op)+'</label>').join('')+'</fieldset>').join('')+'<button class="abs-db-btn">Kirim jawaban</button><p id="abs-quiz-status"></p></form></div>';
+ const questions=q.data,isDiagnostic=qz.data.quiz_type==='diagnostic';
+ host.innerHTML='<div class="abs-db-card"><h2>'+esc(qz.data.title)+'</h2>'+(isDiagnostic?'':authPanel())+'<form id="abs-quiz-form">'+questions.map((x,i)=>'<fieldset class="abs-db-card"><legend><b>'+(i+1)+'. '+esc(x.question_text)+'</b></legend>'+(x.options||[]).map((op,k)=>'<label style="display:block;margin:8px 0"><input type="radio" name="q_'+x.id+'" value="'+k+'" required> '+esc(op)+'</label>').join('')+'</fieldset>').join('')+'<button class="abs-db-btn">Kirim jawaban</button><p id="abs-quiz-status" role="status" aria-live="polite"></p></form></div>';
  const af=$('abs-student-auth');if(af)af.onsubmit=async e=>{e.preventDefault();const f=new FormData(af),mode=e.submitter?.value||'login',email=f.get('email'),password=f.get('password');let res;if(mode==='signup')res=await db.auth.signUp({email,password,options:{data:{full_name:f.get('full_name')||''}}});else res=await db.auth.signInWithPassword({email,password});$('abs-auth-status').textContent=res.error?res.error.message:'Berhasil. Jika email perlu diverifikasi, cek kotak masuk lalu masuk kembali.';if(!res.error){const s=await db.auth.getSession();currentUser=s.data.session?.user||null;openQuiz(id,host)}};
- $('abs-quiz-form').onsubmit=async e=>{e.preventDefault();if(!await ensureAuth())return;const f=new FormData(e.target),answers=questions.map(x=>({question_id:x.id,selected_index:Number(f.get('q_'+x.id))}));const res=await db.rpc('submit_quiz_attempt',{p_quiz_id:id,p_answers:answers,p_duration_seconds:null});const status=$('abs-quiz-status');if(res.error){status.textContent='Nilai belum tersimpan: '+res.error.message;return}const result=res.data?.[0];status.textContent='Hasil tersimpan · '+result.score+'/100 · '+result.correct_answers+'/'+result.total_questions+' jawaban benar.';e.target.querySelector('button').disabled=true};
+ $('abs-quiz-form').onsubmit=async e=>{
+  e.preventDefault();const f=new FormData(e.target),status=$('abs-quiz-status');let res,result;
+  if(isDiagnostic){
+   const answers=Object.fromEntries(questions.map(x=>[x.id,Number(f.get('q_'+x.id))]));
+   res=await db.rpc('submit_public_quiz_attempt',{p_quiz_id:id,p_answers:answers,p_session_id:crypto.randomUUID(),p_duration_seconds:null});
+   result=res.data;
+  }else{
+   if(!await ensureAuth())return;
+   const answers=questions.map(x=>({question_id:x.id,selected_index:Number(f.get('q_'+x.id))}));
+   res=await db.rpc('submit_quiz_attempt',{p_quiz_id:id,p_answers:answers,p_duration_seconds:null});
+   result=res.data?.[0];
+  }
+  if(res.error){status.textContent='Nilai belum tersimpan: '+res.error.message;return}
+  status.textContent='Hasil tersimpan · '+result.score+'/100 · '+result.correct_answers+'/'+result.total_questions+' jawaban benar.';
+  e.target.querySelector('button').disabled=true;
+ };
 }
 async function loadDynamic(){
  await Promise.all([loadMaterials(),loadVocabulary(),loadCheatsheets(),loadAnswers()]);
@@ -113,11 +128,11 @@ function ensureQuestionStatusChecker(){
   const code=$('qna-status-code').value.trim(),result=$('qna-status-result');
   if(!code){result.textContent='Masukkan kode pertanyaan terlebih dahulu.';return}
   const button=$('qna-status-button');button.disabled=true;result.textContent='Memeriksa…';
-  const z=await db.rpc('get_question_status',{p_code:code});
+  const z=await db.rpc('get_public_question_status',{p_question_code:code});
   button.disabled=false;
-  if(z.error||!z.data?.length){result.textContent='Kode tidak ditemukan. Periksa kembali kode yang kamu simpan.';return}
-  const item=z.data[0];
-  result.textContent=item.status==='answered'?'Sudah dijawab: '+(item.answer||'Jawaban sedang diproses untuk ditampilkan.'):'Masih menunggu ditinjau pengelola.';
+  if(z.error||!z.data?.found){result.textContent='Kode tidak ditemukan. Periksa kembali kode yang kamu simpan.';return}
+  const item=z.data;
+  result.textContent=item.status==='published'?'Sudah dijawab: '+(item.answer||'Jawaban sedang diproses untuk ditampilkan.'):'Masih menunggu ditinjau pengelola.';
  };
 }
 async function bindQna(){
