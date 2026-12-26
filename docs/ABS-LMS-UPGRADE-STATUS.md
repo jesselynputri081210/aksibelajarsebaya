@@ -1,53 +1,63 @@
-# ABS LMS Upgrade — Development Status
+# ABS LMS Upgrade — Audit Status
 
 Date: 26 December 2026
 
 ## Working copy
 
-- Existing repository retained: `jesselynputri081210/aksibelajarsebaya`
-- Production/default branch was not modified.
-- Work branch: `work/abs-safe-upgrade-2026-12-26`
-- The existing soft-pink ABS design and current HTML/CSS/vanilla-JS stack are retained.
+- Repository: `jesselynputri081210/aksibelajarsebaya`
+- Working branch: `work/abs-safe-upgrade-2026-12-26`
+- Integration base: `abs-lms-production-integration`
+- Default branch `main` has not been changed by this work.
+- Existing HTML/CSS/vanilla-JavaScript design and ABS visual identity are retained.
 
-## Backup
+## Backup and data preservation
 
-A pre-upgrade database snapshot was created in Supabase schema `abs_backup_20261226`.
+- A database snapshot exists in schema `abs_backup_20261226`.
+- The snapshot contains copies of the original public tables and the existing quiz/question/answer-key records.
+- The snapshot is inside the same Supabase project; it is not an independent disaster-recovery backup.
+- The `abs-materials` Storage bucket is private, limited to PDF files up to 10 MB, and currently contains no uploaded PDF objects.
+- Existing vocabulary and quiz records were retained. The Practice Corner — Easy set was restored from the snapshot after a destructive test was detected; final verification confirmed 5 quizzes, 30 questions, and 30 answer-key rows.
 
-- Copies of all 16 existing public tables were created.
-- Snapshot verification confirmed the existing 149 vocabulary rows, 5 quizzes, 30 questions, 30 answer-key rows, and the single admin profile were copied.
-- Storage object metadata was snapshotted. The bucket currently contains 0 file objects, so there were no existing PDF binaries to copy.
-- Existing application tables and user data were not deleted or reset.
+## Implemented on the working branch
 
-## Changes applied to the development branch
+- Public learning pages do not require student account registration or login.
+- Admin route is `/?admin=1`; `/admin` redirects to it.
+- Google OAuth is the intended admin sign-in method. The Google provider is not yet configured in Supabase.
+- New-user trigger assigns the student role; admin access is restricted by a private founder-email allowlist and database RLS.
+- Materials support multiple YouTube videos, source references, and PDFs, displayed in the order Video → Sources → PDF → Quiz.
+- Public quizzes retrieve questions through RPC and reveal answer review only after submission.
+- Diagnostic assessment is excluded from online quiz RPCs and remains paper-based.
+- Material-linked quizzes require exactly 10 active questions. Weekly Challenge and each Practice Corner package require exactly 5 active questions and every active question must have an answer key before publication.
+- Database triggers prevent editing questions or answer keys while a quiz is published.
+- Public Q&A submission returns a reference code; status lookup reveals an answer only after publication.
+- Admin dashboard includes management for materials and their child resources, vocabulary, games, cheat sheets, quizzes/questions, registrations, paper-test scores, and Q&A moderation.
+- Paper pre-test/post-test scores and dates are stored on participant registrations.
+- GitHub Actions checks `lms.js` and inline JavaScript in `index.html` and `admin/index.html`.
 
-- Removed public student account registration/login from the learning area; public content is intended to be usable without student accounts.
-- Added Google OAuth as the admin sign-in entry point. Supabase Google provider setup is still required before it can authenticate.
-- Admin login is available through `/?admin=1`; the legacy `/admin` path now forwards to the same dashboard. The old Decap CMS config remains in the repository but its UI is no longer active.
-- Hardened the new-user database trigger so new accounts receive the student role and cannot claim admin automatically. The existing admin profile is preserved.\n- Bound admin authorization to the existing founder email in a private, non-exposed allowlist. Only that existing admin identity is authorized.
-- Added relational tables for multiple YouTube videos, references, and PDFs per material.
-- Updated the learning-material display order to Video Learning → Sources / References → PDF Material → Quiz.
-- Added public quiz-question and quiz-submission RPCs. Correct answers are returned only after submission.
-- Added anonymous public Q&A submission with a 16-character reference code and public status lookup. Only published answers are revealed.\n- Added a public explanation of the paper-based pre-test and post-test. Admin can enter each participant's paper scores and dates; impact averages use those recorded scores. The existing diagnostic quiz is retained in the database but excluded from public online quiz play.\n- Moved privileged RPC implementations into the non-exposed private schema; public API functions now act as invoker wrappers.
-- Added a database guard that prevents publishing a material-linked quiz unless it contains exactly 10 active questions.
-- Added a SQL migration file under `supabase/migrations/`.
+## Verification performed
 
-## Configuration still required
+- JavaScript syntax check passed for `lms.js`.
+- Inline JavaScript syntax check passed for the website and admin redirect pages.
+- Database column audit found no missing selected columns in the application queries; `public_qa` is a verified database view.
+- Anonymous-role smoke tests passed for public metrics, public Q&A submission, and public quiz submission. Test submissions were rolled back.
+- Anonymous quiz read test passed: diagnostic quiz questions are hidden; a published practice quiz returns its 5 questions.
+- Database guard tests passed for quiz publication requirements and for blocking question/key edits while published.
+- Storage bucket and access policies were checked.
 
-1. Enable Google provider in Supabase Dashboard → Authentication → Providers → Google. Add this Google authorized redirect URI: `https://wnlodwouojmitpqkuwjj.supabase.co/auth/v1/callback`. Add `https://aksi-belajar-sebaya.netlify.app/?admin=1` to Supabase Auth's allowed redirect URLs. Configure the Google OAuth client ID and secret in Supabase, never in frontend code.
-2. Confirm the founder's Google identity maps to the already-existing admin profile. Do not create a second admin.
-3. Configure Netlify environment variables / deployment settings only after the OAuth design is finalized.
-4. Test private PDF signed URLs with an actual uploaded file and a published material.
-5. Add the final ABS session videos, verified source URLs, and PDF materials through the admin interface.
+## Remaining blockers before production deployment
 
-## Not yet complete
+1. Configure Google OAuth in Supabase and allow the exact production redirect URL. Verify the founder's Google identity maps to the existing admin account. Do not place OAuth secrets in frontend code or chat.
+2. Upload a real PDF and test upload, signed viewing, deletion, and Storage cleanup end to end.
+3. Confirm which Git branch Netlify uses for production. No Netlify deployment has been triggered from this working branch.
+4. Reconcile the local migration filenames with the timestamped migration ledger in Supabase before using Supabase CLI to replay migrations. Do not blindly replay the current migration folder against the already-migrated project.
+5. Enable Supabase leaked-password protection; the Security Advisor currently reports this one warning.
+6. Complete browser/mobile end-to-end testing with the actual founder OAuth session.
 
-- Full admin CRUD for editing/reordering/deleting all material children.
-- Full participant management and broader impact analytics (paper pre-test/post-test score entry and averages are now implemented).
-- Anonymous activity analytics beyond quiz attempts.
-- AI question generation (requires a secured AI API configuration).
-- Full cross-device Q&A status lookup.\n- Supabase security advisor still reports the existing leaked-password-protection setting as disabled; it should be enabled in Auth settings.
-- Production deployment.
+## Not claimed complete
 
-## Safety and deployment
-
-No production deployment was performed. Continue testing on the work branch. Merge to the production branch only after syntax, database, authorization, storage, and mobile checks pass and the founder approves.
+- No production deployment has been performed.
+- Email reminders or scheduled Friday/Wednesday notifications are not implemented by this branch.
+- Full reordering controls for material resources are not implemented.
+- Student-specific vocabulary progress requires an authenticated student profile and is not available in the public no-login flow.
+- Real PDF upload/viewing has not been tested because the bucket is empty.
+- The database snapshot is not an off-project backup.
