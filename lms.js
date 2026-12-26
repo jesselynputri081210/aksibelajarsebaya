@@ -97,49 +97,38 @@ async function bindAdmin(){const [qlist,materials]=await Promise.all([db.from('q
 function parseCsv(text){const rows=[];let row=[],cell='',quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&quoted&&text[i+1]==='"'){cell+='"';i++}else if(ch==='"'){quoted=!quoted}else if(ch===','&&!quoted){row.push(cell.trim());cell=''}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);row=[];cell=''}else cell+=ch}row.push(cell.trim());if(row.some(v=>v!==''))rows.push(row);return rows}
 function exportCsv(filename,rows){if(!rows.length)return say('Belum ada data untuk diekspor.');const keys=Object.keys(rows[0]);const csv=[keys.join(','),...rows.map(r=>keys.map(k=>'"'+String(r[k]??'').replace(/"/g,'""')+'"').join(','))].join('\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url)}
 
+const VOCAB_PROGRESS_KEY='abs-vocab-progress-v1';
+function getLocalVocabProgress(){try{const value=JSON.parse(localStorage.getItem(VOCAB_PROGRESS_KEY)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch{return {}}}
+function saveLocalVocabProgress(value){try{localStorage.setItem(VOCAB_PROGRESS_KEY,JSON.stringify(value));return true}catch{return false}}
 async function startVocabWord(id){
- const existing=await db.from('student_vocabulary_progress').select('id').eq('student_id',user.id).eq('vocabulary_id',id).maybeSingle();if(existing.error)return say(existing.error.message);if(existing.data)return say('Kata ini sudah ada di daftar belajarmu.');
- const due=new Date(Date.now()+86400000).toISOString();
- const r=await db.from('student_vocabulary_progress').insert({student_id:user.id,vocabulary_id:id,status:'learning',times_seen:1,times_correct:0,next_review_at:due,last_reviewed_at:new Date().toISOString()});
- say(r.error?r.error.message:'Kata baru masuk ke daftar review besok.',!r.error);if(!r.error)loadDailyVocab();
+ const progress=getLocalVocabProgress();if(progress[id])return say('Kata ini sudah ada di daftar belajarmu.');
+ const now=new Date(),due=new Date(now.getTime()+86400000).toISOString();
+ progress[id]={status:'learning',times_seen:1,times_correct:0,next_review_at:due,created_at:now.toISOString(),last_reviewed_at:now.toISOString()};
+ if(!saveLocalVocabProgress(progress))return say('Penyimpanan lokal tidak tersedia. Periksa pengaturan browser.');
+ say('Kata baru masuk ke daftar review besok.',true);loadDailyVocab();
 }
 async function reviewVocabWord(id,remembered){
- const {data,error}=await db.from('student_vocabulary_progress').select('times_seen,times_correct').eq('student_id',user.id).eq('vocabulary_id',id).single();
- if(error)return say(error.message);
- const seen=(data.times_seen||0)+1,correct=(data.times_correct||0)+(remembered?1:0),mastered=remembered&&correct>=3;
+ const progress=getLocalVocabProgress(),current=progress[id];if(!current)return say('Data kata tidak ditemukan. Muat ulang halaman.');
+ const seen=(current.times_seen||0)+1,correct=(current.times_correct||0)+(remembered?1:0),mastered=remembered&&correct>=3;
  const days=remembered?(correct>=2?7:3):1;
- const patch={times_seen:seen,times_correct:correct,status:mastered?'mastered':remembered?'review':'learning',next_review_at:mastered?null:new Date(Date.now()+days*86400000).toISOString(),last_reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()};
- const r=await db.from('student_vocabulary_progress').update(patch).eq('student_id',user.id).eq('vocabulary_id',id);
- say(r.error?r.error.message:mastered?'Kata ditandai mastered.':remembered?'Bagus, kata dijadwalkan untuk review berikutnya.':'Kata dijadwalkan untuk diulang besok.',!r.error);if(!r.error)loadDailyVocab();
+ progress[id]={...current,times_seen:seen,times_correct:correct,status:mastered?'mastered':remembered?'review':'learning',next_review_at:mastered?null:new Date(Date.now()+days*86400000).toISOString(),last_reviewed_at:new Date().toISOString()};
+ if(!saveLocalVocabProgress(progress))return say('Perubahan belum tersimpan. Periksa pengaturan browser.');
+ say(mastered?'Kata ditandai mastered.':remembered?'Bagus, kata dijadwalkan untuk review berikutnya.':'Kata dijadwalkan untuk diulang besok.',true);loadDailyVocab();
 }
 async function loadDailyVocab(){
- const host=document.getElementById('vocab-daily');if(!host||!user)return;
- const [words,progress]=await Promise.all([
-  db.from('vocabulary').select('id,word,meaning,level').eq('is_published',true).order('word').limit(500),
-  db.from('student_vocabulary_progress').select('vocabulary_id,status,next_review_at,times_seen,times_correct,created_at').eq('student_id',user.id)
- ]);
- if(words.error||progress.error){host.textContent=words.error?.message||progress.error?.message;return}
- const map=new Map((progress.data||[]).map(p=>[p.vocabulary_id,p])),now=Date.now(),localDay=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)},today=localDay(new Date());
- const newToday=(progress.data||[]).filter(p=>p.created_at&&localDay(p.created_at)===today).length;
- const fresh=(words.data||[]).filter(w=>!map.has(w.id)).slice(0,Math.max(0,10-newToday));
- const due=(progress.data||[]).filter(p=>p.status!=='mastered'&&p.next_review_at&&new Date(p.next_review_at).getTime()<=now).slice(0,10).map(p=>(words.data||[]).find(w=>w.id===p.vocabulary_id)).filter(Boolean);
+ const host=document.getElementById('vocab-daily');if(!host)return;
+ const {data:words,error}=await db.from('vocabulary').select('id,word,meaning,level').eq('is_published',true).order('word').limit(500);
+ if(error){host.textContent=error.message;return}
+ const progress=getLocalVocabProgress(),entries=Object.entries(progress),now=Date.now(),localDay=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)},today=localDay(new Date());
+ const newToday=entries.filter(([,p])=>p.created_at&&localDay(p.created_at)===today).length;
+ const fresh=(words||[]).filter(w=>!progress[w.id]).slice(0,Math.max(0,10-newToday));
+ const due=entries.filter(([,p])=>p.status!=='mastered'&&p.next_review_at&&new Date(p.next_review_at).getTime()<=now).slice(0,10).map(([id])=>(words||[]).find(w=>w.id===id)).filter(Boolean);
  const card=w=>'<article class="abs-item"><b>'+esc(w.word)+'</b> <span class="abs-pill">'+esc(w.level||'')+'</span><p>'+esc(w.meaning)+'</p>';
- host.innerHTML='<h3>Daily Vocabulary</h3><p class="abs-muted">Target harian: hingga 10 kata baru dan 10 kata review. Kata yang sudah tercatat tidak dihitung sebagai kata baru.</p><h4>Kata baru ('+fresh.length+'/10)</h4>'+fresh.map(w=>card(w)+'<button class="abs-btn" data-new-word="'+w.id+'">Mulai belajar</button></article>').join('')+(fresh.length?'':'<p class="abs-muted">Tidak ada kata baru yang tersisa di daftar saat ini.</p>')+'<h4>Review hari ini ('+due.length+'/10)</h4>'+due.map(w=>card(w)+'<button class="abs-btn" data-review-word="'+w.id+'" data-remembered="true">Ingat</button><button class="abs-btn" data-review-word="'+w.id+'" data-remembered="false">Ulangi lagi</button></article>').join('')+(due.length?'':'<p class="abs-muted">Belum ada kata yang jatuh tempo untuk direview.</p>');
+ host.innerHTML='<h3>Daily Vocabulary</h3><p class="abs-muted">Progres tersimpan di browser ini tanpa perlu login. Target harian: hingga 10 kata baru dan 10 kata review. Jika data browser dihapus atau pindah perangkat, progres lokal tidak ikut berpindah.</p><h4>Kata baru ('+fresh.length+'/10)</h4>'+fresh.map(w=>card(w)+'<button class="abs-btn" data-new-word="'+w.id+'">Mulai belajar</button></article>').join('')+(fresh.length?'':'<p class="abs-muted">Tidak ada kata baru yang tersisa di daftar saat ini.</p>')+'<h4>Review hari ini ('+due.length+'/10)</h4>'+due.map(w=>card(w)+'<button class="abs-btn" data-review-word="'+w.id+'" data-remembered="true">Ingat</button><button class="abs-btn" data-review-word="'+w.id+'" data-remembered="false">Ulangi lagi</button></article>').join('')+(due.length?'':'<p class="abs-muted">Belum ada kata yang jatuh tempo untuk direview.</p>');
  host.querySelectorAll('[data-new-word]').forEach(b=>b.onclick=()=>startVocabWord(b.dataset.newWord));
  host.querySelectorAll('[data-review-word]').forEach(b=>b.onclick=()=>reviewVocabWord(b.dataset.reviewWord,b.dataset.remembered==='true'));
 }
 
-async function loadStudentDashboard(){
- const [attempts,progress,questions,vp]=await Promise.all([
-  db.from('quiz_attempts').select('id,score,total_questions,correct_answers,attempt_type,created_at').eq('student_id',user.id).order('created_at',{ascending:false}).limit(10),
-  db.from('learning_progress').select('id,progress_percent,completed,activity_type,last_opened_at').eq('student_id',user.id).order('last_opened_at',{ascending:false}).limit(15),
-  db.rpc('get_my_qa'),
-  db.from('student_vocabulary_progress').select('status,is_favorite').eq('student_id',user.id)
- ]);
- const host=document.getElementById('student-history');if(!host)return;
- const pre=(attempts.data||[]).find(a=>a.attempt_type==='pretest'),post=(attempts.data||[]).find(a=>a.attempt_type==='posttest');host.innerHTML='<p><b>'+((attempts.data||[]).length)+'</b> percobaan kuis · <b>'+((progress.data||[]).filter(x=>x.completed).length)+'</b> aktivitas selesai · <b>'+((vp.data||[]).filter(x=>x.status==='mastered').length)+'</b> kata dikuasai</p>'+(pre&&post?'<p>Perubahan pre-test ke post-test: <b>'+(Number(post.score)-Number(pre.score)>0?'+':'')+(Number(post.score)-Number(pre.score)).toFixed(2)+' poin</b>.</p>':'')+((attempts.data||[]).map(a=>'<article class="abs-item">Nilai '+esc(a.score)+'/100 · '+esc(a.correct_answers)+'/'+esc(a.total_questions)+' benar · '+new Date(a.created_at).toLocaleDateString('id-ID')+'</article>').join('')||'<p class="abs-muted">Belum ada riwayat kuis.</p>');
- loadDailyVocab();const qhost=document.getElementById('myq');if(qhost)qhost.innerHTML='<h3>Pertanyaanku</h3>'+((questions.data||[]).map(q=>'<article class="abs-item"><b>'+esc(q.question)+'</b><p class="abs-muted">Status: '+esc(q.status)+'</p>'+(q.answer?'<p>'+esc(q.answer)+'</p>':'')+'</article>').join('')||'<p class="abs-muted">Belum ada pertanyaan.</p>');
-}
 async function loadAdminOverview(){
  const [regs,users,materials,quizzes,attempts,qa,scoreRows]=await Promise.all([
   db.from('registrations').select('id',{count:'exact',head:true}),
