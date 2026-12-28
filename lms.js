@@ -162,7 +162,7 @@ async function loadCmsBlocks(){
  if(!host){
   host=document.createElement('div');host.id='abs-dynamic-cms';
   const hero=document.querySelector('main#home > header.hero');const home=document.getElementById('home');
-  if(hero)hero.insertAdjacentElement('afterend',host);else if(home)home.insertBefore(host,home.firstChild);else document.body.appendChild(host);
+  if(hero)hero.insertAdjacentElement('beforebegin',host);else if(home)home.insertBefore(host,home.firstChild);else document.body.appendChild(host);
  }
  if(!sections.length){host.innerHTML='';return}
  const now=new Date().toISOString();
