@@ -46,3 +46,6 @@ create policy cms_audit_admin_insert on public.cms_audit_logs for insert to auth
 grant select on public.cms_sections, public.cms_content_blocks to anon,authenticated;
 grant insert,update,delete on public.cms_sections, public.cms_content_blocks to authenticated;
 grant select,insert on public.cms_audit_logs to authenticated;
+drop policy if exists cms_sections_read on public.cms_sections;
+drop policy if exists cms_blocks_read on public.cms_content_blocks;
+drop index if exists public.cms_blocks_section_order_idx;
