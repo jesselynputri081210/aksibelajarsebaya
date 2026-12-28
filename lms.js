@@ -163,6 +163,8 @@ async function loadCmsBlocks(){
   host=document.createElement('div');host.id='abs-dynamic-cms';
   const hero=document.querySelector('main#home > header.hero');const home=document.getElementById('home');
   if(hero)hero.insertAdjacentElement('beforebegin',host);else if(home)home.insertBefore(host,home.firstChild);else document.body.appendChild(host);
+  host.style.cssText='display:block;width:100%;margin:0;padding:0;background:linear-gradient(115deg,#fff8e8 0%,#f4efff 55%,#fff2f7 100%)';
+  if(!document.getElementById('abs-cms-layout-style')){const style=document.createElement('style');style.id='abs-cms-layout-style';style.textContent='#abs-dynamic-cms .section{padding:34px 0 42px}#abs-dynamic-cms .wrap{width:min(1100px,calc(100% - 36px));margin:0 auto}#abs-dynamic-cms .sectionhead{margin-bottom:24px}#abs-dynamic-cms .cards{grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin-top:22px}#abs-dynamic-cms .card{min-height:150px;padding:24px;border-radius:24px}#abs-dynamic-cms .section h2{font-size:clamp(30px,4vw,42px)}@media(max-width:540px){#abs-dynamic-cms .section{padding:26px 0 34px}#abs-dynamic-cms .cards{grid-template-columns:1fr}}';document.head.appendChild(style)}
  }
  if(!sections.length){host.innerHTML='';return}
  const now=new Date().toISOString();
@@ -187,7 +189,7 @@ async function loadCmsBlocks(){
  host.innerHTML=sections.map(section=>{
   const anchor='abs-cms-'+String(section.slug||section.id).toLowerCase().replace(/[^a-z0-9-]+/g,'-');
   const items=blocks.filter(x=>x.section_id===section.id).map(renderBlock).join('');
-  return '<section class="section" id="'+esc(anchor)+'"><div class="wrap"><div class="sectionhead"><span class="tag">SECTION BARU</span><h2>'+esc(section.title)+'</h2>'+(section.description?'<p class="lead">'+esc(section.description)+'</p>':'')+'</div><div class="cards">'+(items||'<div class="library-empty">Konten untuk bagian ini akan segera ditambahkan.</div>')+'</div></div></section>';
+  return '<section class="section" id="'+esc(anchor)+'"><div class="wrap"><div class="sectionhead"><span class="tag">SECTION BARU</span><h2>'+esc(section.title)+'</h2>'+(section.description&&String(section.description).trim()&&String(section.description).trim()!=='\\n'?'<p class="lead">'+esc(section.description)+'</p>':'')+'</div><div class="cards">'+(items||'<div class="library-empty">Konten untuk bagian ini akan segera ditambahkan.</div>')+'</div></div></section>';
  }).join('');
 }
 
