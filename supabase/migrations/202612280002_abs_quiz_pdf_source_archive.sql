@@ -1,0 +1,1 @@
+alter table public.quizzes add column if not exists source_pdf_path text;
