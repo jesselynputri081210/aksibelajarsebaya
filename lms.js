@@ -147,12 +147,48 @@ async function openQuiz(id,host){
 }
 
 async function loadCmsBlocks(){
- const now=new Date().toISOString();const r=await db.from('cms_content_blocks').select('id,title,block_type,body,sort_order,section_id,cms_sections!inner(title,slug,status,is_visible)').or('status.eq.published,and(status.eq.scheduled,publish_at.lte.'+now+')').eq('is_visible',true).eq('cms_sections.status','published').eq('cms_sections.is_visible',true).order('sort_order');
- if(r.error||!r.data?.length)return;
+ const sectionsResult=await db.from('cms_sections').select('id,title,slug,description,parent_id,status,is_visible').eq('status','published').eq('is_visible',true).is('parent_id',null).order('created_at');
+ if(sectionsResult.error){console.warn('ABS CMS sections:',sectionsResult.error.message);return}
+ const sections=sectionsResult.data||[];
+ const nav=document.getElementById('navlinks');
+ if(nav){
+  nav.querySelectorAll('[data-abs-cms-nav]').forEach(a=>a.remove());
+  sections.forEach(section=>{
+   const anchor='abs-cms-'+String(section.slug||section.id).toLowerCase().replace(/[^a-z0-9-]+/g,'-');
+   const link=document.createElement('a');link.href='#'+anchor;link.textContent=section.title;link.dataset.absCmsNav='true';nav.appendChild(link);
+  });
+ }
  let host=document.getElementById('abs-dynamic-cms');
- if(!host){host=document.createElement('section');host.id='abs-dynamic-cms';host.className='section';host.innerHTML='<div class="wrap"><div class="sectionhead"><span class="tag">DARI PENGELOLA ABS</span><h2>Konten tambahan</h2><p class="lead">Materi dan informasi terbaru dari pengelola.</p></div><div id="abs-dynamic-cms-list" class="cards"></div></div>';const home=document.getElementById('home');const foot=document.querySelector('.foot');if(foot)foot.parentNode.insertBefore(host,foot);else if(home)home.appendChild(host);else document.body.appendChild(host);}
- const list=host.querySelector('#abs-dynamic-cms-list');if(!list)return;
- list.innerHTML=r.data.map(x=>{let detail='';if(x.block_type==='youtube'&&x.body?.url){const u=(()=>{try{return new URL(x.body.url)}catch{return null}})();let id=u?(u.hostname.includes('youtu.be')?u.pathname.split('/').filter(Boolean)[0]:u.searchParams.get('v')):null;detail=id&&/^[\\w-]{11}$/.test(id)?'<iframe loading="lazy" title="'+esc(x.title)+'" src="https://www.youtube-nocookie.com/embed/'+id+'" allowfullscreen></iframe>':'<a class="cardlink" href="'+esc(x.body?.url||'')+'" target="_blank" rel="noopener">Buka video ↗</a>'}else if(x.block_type==='pdf'||x.block_type==='external_link'||x.block_type==='external_game'||x.block_type==='download'||x.block_type==='slides'||x.block_type==='embed'||x.block_type==='quiz'){detail=x.body?.url?'<a class="cardlink" href="'+esc(x.body?.url||'')+'" target="_blank" rel="noopener">Buka konten ↗</a>':''}else if(x.block_type==='image'){detail=x.body?.url?'<img loading="lazy" alt="'+esc(x.title)+'" src="'+esc(x.body.url)+'" style="width:100%;height:auto;border-radius:14px">':''}else if(x.block_type==='text'){detail='<p>'+esc(x.body?.text||'').replace(/\\n/g,'<br>')+'</p>'}else if(x.block_type==='divider'){detail=''}else{detail=x.body?.text?'<p>'+esc(x.body.text)+'</p>':''}return '<article class="card"><span class="tag">'+esc(x.cms_sections?.title||'ABS')+'</span><h3>'+esc(x.title)+'</h3>'+detail+'</article>'}).join('');
+ if(!host){
+  host=document.createElement('div');host.id='abs-dynamic-cms';
+  const home=document.getElementById('home');const foot=document.querySelector('.foot');
+  if(foot)foot.parentNode.insertBefore(host,foot);else if(home)home.appendChild(host);else document.body.appendChild(host);
+ }
+ if(!sections.length){host.innerHTML='';return}
+ const now=new Date().toISOString();
+ const blocksResult=await db.from('cms_content_blocks').select('id,title,block_type,body,sort_order,section_id').or('status.eq.published,and(status.eq.scheduled,publish_at.lte.'+now+')').eq('is_visible',true).order('sort_order');
+ if(blocksResult.error)console.warn('ABS CMS content:',blocksResult.error.message);
+ const blocks=blocksResult.data||[];
+ const renderBlock=x=>{
+  const body=x.body||{};let detail='';
+  if(x.block_type==='youtube'&&body.url){
+   const u=(()=>{try{return new URL(body.url)}catch{return null}})();
+   const id=u?(u.hostname.includes('youtu.be')?u.pathname.split('/').filter(Boolean)[0]:u.searchParams.get('v')):null;
+   detail=id&&/^[\\w-]{11}$/.test(id)?'<iframe loading="lazy" title="'+esc(x.title)+'" src="https://www.youtube-nocookie.com/embed/'+id+'" allowfullscreen></iframe>':'<a class="cardlink" href="'+esc(body.url)+'" target="_blank" rel="noopener">Buka video ↗</a>';
+  }else if(['pdf','external_link','external_game','download','slides','embed','quiz'].includes(x.block_type)){
+   detail=body.url?'<a class="cardlink" href="'+esc(body.url)+'" target="_blank" rel="noopener">Buka konten ↗</a>':'';
+  }else if(x.block_type==='image'){
+   detail=body.url?'<img loading="lazy" alt="'+esc(x.title)+'" src="'+esc(body.url)+'" style="width:100%;height:auto;border-radius:14px">':'';
+  }else if(x.block_type==='text'){
+   detail='<p>'+esc(body.text||'').replace(/\\n/g,'<br>')+'</p>';
+  }else if(x.block_type!=='divider'&&body.text){detail='<p>'+esc(body.text)+'</p>'}
+  return '<article class="card"><h3>'+esc(x.title)+'</h3>'+detail+'</article>';
+ };
+ host.innerHTML=sections.map(section=>{
+  const anchor='abs-cms-'+String(section.slug||section.id).toLowerCase().replace(/[^a-z0-9-]+/g,'-');
+  const items=blocks.filter(x=>x.section_id===section.id).map(renderBlock).join('');
+  return '<section class="section" id="'+esc(anchor)+'"><div class="wrap"><div class="sectionhead"><span class="tag">SECTION BARU</span><h2>'+esc(section.title)+'</h2>'+(section.description?'<p class="lead">'+esc(section.description)+'</p>':'')+'</div><div class="cards">'+(items||'<div class="library-empty">Konten untuk bagian ini akan segera ditambahkan.</div>')+'</div></div></section>';
+ }).join('');
 }
 
 async function loadDynamic(){
