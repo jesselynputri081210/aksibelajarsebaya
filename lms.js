@@ -55,8 +55,11 @@ async function openRoomLesson(lang,index){
  const quizHost=document.createElement('div');quizHost.id='subtopic-quizzes';panel.appendChild(quizHost);
  const quizRows=await db.from('quizzes').select('id,title,description,difficulty').eq('is_published',true).eq('quiz_type','material_quiz').in('material_id',group.ids);
  if(!quizRows.error&&quizRows.data?.length){quizHost.innerHTML='<div class="subject" style="margin-top:16px"><h2>📝 Kuis Submateri</h2>'+quizRows.data.map(q=>'<article class="card" style="margin:10px 0;padding:14px"><h3>'+esc(q.title)+'</h3>'+(q.description?'<p>'+esc(q.description)+'</p>':'')+'<button class="btn small" type="button" data-subtopic-quiz="'+q.id+'">Kerjakan kuis →</button></article>').join('')+'</div>';quizHost.querySelectorAll('[data-subtopic-quiz]').forEach(btn=>btn.onclick=async()=>{await openQuiz(btn.dataset.subtopicQuiz,quizHost);const back=document.createElement('button');back.className='btn light small';back.type='button';back.textContent='← Kembali ke submateri';back.onclick=()=>openRoomLesson(lang,index);quizHost.prepend(back);});}
- panel.innerHTML+='<button class="btn light small" type="button" data-close-room>← Kembali ke daftar submateri</button>';
- panel.querySelector('[data-close-room]').addEventListener('click',()=>{panel.style.display='none';});
+ const closeRoomButton=document.createElement('button');
+ closeRoomButton.className='btn light small';closeRoomButton.type='button';
+ closeRoomButton.textContent='← Kembali ke daftar submateri';
+ closeRoomButton.addEventListener('click',()=>{panel.style.display='none';});
+ panel.appendChild(closeRoomButton);
  panel.scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function loadMaterials(){
@@ -125,24 +128,18 @@ async function openQuiz(id,host){
  const qz=await db.from('quizzes').select('id,title,quiz_type').eq('id',id).eq('is_published',true).single();if(qz.error)return alert('Kuis belum tersedia.');
  const q=await db.rpc('get_published_quiz_questions',{p_quiz_id:id});if(q.error)return alert('Soal belum dapat dimuat: '+q.error.message);
  if(!q.data?.length)return alert('Kuis ini belum memiliki soal.');
- const questions=q.data,isDiagnostic=qz.data.quiz_type==='diagnostic';
- host.innerHTML='<div class="abs-db-card"><h2>'+esc(qz.data.title)+'</h2>'+(isDiagnostic?'':authPanel())+'<form id="abs-quiz-form">'+questions.map((x,i)=>'<fieldset class="abs-db-card"><legend><b>'+(i+1)+'. '+esc(x.question_text)+'</b></legend>'+(x.options||[]).map((op,k)=>'<label style="display:block;margin:8px 0"><input type="radio" name="q_'+x.id+'" value="'+k+'" required> '+esc(op)+'</label>').join('')+'</fieldset>').join('')+'<button class="abs-db-btn">Kirim jawaban</button><p id="abs-quiz-status" role="status" aria-live="polite"></p></form></div>';
- const af=$('abs-student-auth');if(af)af.onsubmit=async e=>{e.preventDefault();const f=new FormData(af),mode=e.submitter?.value||'login',email=f.get('email'),password=f.get('password');let res;if(mode==='signup')res=await db.auth.signUp({email,password,options:{data:{full_name:f.get('full_name')||''}}});else res=await db.auth.signInWithPassword({email,password});$('abs-auth-status').textContent=res.error?res.error.message:'Berhasil. Jika email perlu diverifikasi, cek kotak masuk lalu masuk kembali.';if(!res.error){const s=await db.auth.getSession();currentUser=s.data.session?.user||null;openQuiz(id,host)}};
+ const questions=q.data;
+ host.innerHTML='<div class="abs-db-card"><h2>'+esc(qz.data.title)+'</h2><p class="abs-db-meta">Kuis dapat dikerjakan tanpa login.</p><form id="abs-quiz-form">'+questions.map((x,i)=>'<fieldset class="abs-db-card"><legend><b>'+(i+1)+'. '+esc(x.question_text)+'</b></legend>'+(x.options||[]).map((op,k)=>'<label style="display:block;margin:8px 0"><input type="radio" name="q_'+x.id+'" value="'+k+'" required> '+esc(op)+'</label>').join('')+'</fieldset>').join('')+'<button class="abs-db-btn" type="submit">Kirim jawaban</button><p id="abs-quiz-status" role="status" aria-live="polite"></p></form></div>';
  $('abs-quiz-form').onsubmit=async e=>{
-  e.preventDefault();const f=new FormData(e.target),status=$('abs-quiz-status');let res,result;
-  if(isDiagnostic){
-   const answers=Object.fromEntries(questions.map(x=>[x.id,Number(f.get('q_'+x.id))]));
-   res=await db.rpc('submit_public_quiz_attempt',{p_quiz_id:id,p_answers:answers,p_session_id:crypto.randomUUID(),p_duration_seconds:null});
-   result=res.data;
-  }else{
-   if(!await ensureAuth())return;
-   const answers=questions.map(x=>({question_id:x.id,selected_index:Number(f.get('q_'+x.id))}));
-   res=await db.rpc('submit_quiz_attempt',{p_quiz_id:id,p_answers:answers,p_duration_seconds:null});
-   result=res.data?.[0];
-  }
-  if(res.error){status.textContent='Nilai belum tersimpan: '+res.error.message;return}
+  e.preventDefault();
+  const form=e.target,fd=new FormData(form),status=$('abs-quiz-status'),submit=form.querySelector('button[type="submit"]');
+  const answers=Object.fromEntries(questions.map(x=>[x.id,Number(fd.get('q_'+x.id))]));
+  submit.disabled=true;submit.textContent='Memeriksa jawaban…';status.textContent='Mengirim jawaban…';
+  const res=await db.rpc('submit_public_quiz_attempt',{p_quiz_id:id,p_answers:answers,p_session_id:crypto.randomUUID(),p_duration_seconds:null});
+  if(res.error){status.textContent='Jawaban belum tersimpan: '+res.error.message;submit.disabled=false;submit.textContent='Kirim jawaban';return}
+  const result=res.data;
   status.textContent='Hasil tersimpan · '+result.score+'/100 · '+result.correct_answers+'/'+result.total_questions+' jawaban benar.';
-  e.target.querySelector('button').disabled=true;
+  submit.textContent='Jawaban terkirim';
  };
 }
 
