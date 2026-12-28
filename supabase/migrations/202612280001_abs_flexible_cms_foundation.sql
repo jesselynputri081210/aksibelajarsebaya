@@ -1,29 +1,32 @@
 create table if not exists public.cms_sections (
  id uuid primary key default gen_random_uuid(),
+ parent_id uuid references public.cms_sections(id) on delete set null,
  title text not null check (char_length(trim(title)) between 2 and 100),
- slug text not null unique, description text, sort_order integer not null default 0,
- is_visible boolean not null default true,
- status text not null default 'draft' check (status in ('draft','published','archived')),
+ slug text not null unique, description text,
+ sort_order integer not null default 0, is_visible boolean not null default true,
+ status text not null default 'published' check (status in ('draft','published','archived')),
  created_by uuid references auth.users(id) on delete set null,
  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create table if not exists public.cms_content_blocks (
  id uuid primary key default gen_random_uuid(),
- section_id uuid not null references public.cms_sections(id) on delete cascade,
+ section_id uuid references public.cms_sections(id) on delete cascade,
  title text not null check (char_length(trim(title)) between 1 and 160),
- content_type text not null check (content_type in ('text','youtube','pdf','slides','external_link','external_game','image','download','embed','quiz','divider')),
- body text, external_url text, storage_path text, metadata jsonb not null default '{}'::jsonb,
- sort_order integer not null default 0, is_visible boolean not null default true,
+ block_type text not null check (block_type in ('text','youtube','pdf','slides','external_link','external_game','image','download','embed','quiz','divider')),
+ body jsonb not null default '{}'::jsonb,
+ sort_order integer not null default 0,
  status text not null default 'draft' check (status in ('draft','published','archived')),
- publish_at timestamptz, created_by uuid references auth.users(id) on delete set null,
+ is_visible boolean not null default true, publish_at timestamptz, published_at timestamptz,
+ created_by uuid references auth.users(id) on delete set null,
  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create index if not exists cms_content_blocks_section_sort_idx on public.cms_content_blocks(section_id,sort_order);
 create index if not exists cms_content_blocks_public_idx on public.cms_content_blocks(status,is_visible,publish_at);
 create table if not exists public.cms_audit_logs (
- id bigint generated always as identity primary key, actor_id uuid references auth.users(id) on delete set null,
- action text not null, entity_type text not null, entity_id uuid, details jsonb not null default '{}'::jsonb,
- created_at timestamptz not null default now()
+ id bigint generated always as identity primary key,
+ actor_id uuid references auth.users(id) on delete set null,
+ action text not null, entity_type text not null, entity_id uuid,
+ details jsonb not null default '{}'::jsonb, created_at timestamptz not null default now()
 );
 alter table public.cms_sections enable row level security;
 alter table public.cms_content_blocks enable row level security;
